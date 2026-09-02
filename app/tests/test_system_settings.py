@@ -57,10 +57,11 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
             data = await system_setting_service.get_storage_settings()
 
         self.assertEqual(data["provider"], StorageProvider.LOCAL.value)
-        self.assertEqual(data["local_upload_dir"], "uploads")
         self.assertEqual(data["local_full_url"], "")
-        self.assertEqual(data["oss_upload_dir"], "uploads")
-        self.assertEqual(data["local_url_prefix"], "/static/uploads")
+        # 上传目录为静态配置，不在热更响应契约中。
+        self.assertNotIn("local_upload_dir", data)
+        self.assertNotIn("oss_upload_dir", data)
+        self.assertNotIn("local_url_prefix", data)
 
     async def test_update_storage_settings_persists_normalized_payload(self) -> None:
         saved_payload: dict = {}
@@ -75,14 +76,12 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
 
         payload = StorageSettingsUpdate(
             provider=StorageProvider.OSS,
-            local_upload_dir="/local-assets/",
             local_full_url="https://files.example.com",
             oss_access_key_id="access-key",
             oss_access_key_secret="secret-key",
             oss_bucket_name="media-bucket",
             oss_endpoint="oss-cn-hangzhou.aliyuncs.com",
             oss_bucket_domain="cdn.example.com",
-            oss_upload_dir="/assets/",
         )
 
         with (
@@ -94,11 +93,11 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
             data = await system_setting_service.update_storage_settings(payload)
 
         self.assertEqual(saved_payload["provider"], StorageProvider.OSS.value)
-        self.assertEqual(saved_payload["local_upload_dir"], "local-assets")
         self.assertEqual(saved_payload["local_full_url"], "https://files.example.com")
-        self.assertEqual(saved_payload["oss_upload_dir"], "assets")
         self.assertEqual(data["oss_bucket_domain"], "cdn.example.com")
-        self.assertEqual(data["local_url_prefix"], "/static/local-assets")
+        # 目录字段已从热更契约移除：payload 与响应均不含目录键。
+        self.assertNotIn("local_upload_dir", saved_payload)
+        self.assertNotIn("oss_upload_dir", saved_payload)
 
     async def test_update_application_settings_persists_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}

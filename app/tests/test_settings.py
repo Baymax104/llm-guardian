@@ -96,6 +96,54 @@ class SettingsEnvParsingTestCase(unittest.TestCase):
         self.assertFalse(hasattr(settings, "JWT_AUDIENCE"))
         self.assertFalse(hasattr(settings, "JWT_ISSUER"))
 
+    def test_upload_dirs_default_to_uploads(self) -> None:
+        settings = self.load_settings(
+            """
+            APP_ENV=dev
+            """
+        )
+
+        self.assertEqual(settings.LOCAL_UPLOAD_DIR, "uploads")
+        self.assertEqual(settings.OSS_UPLOAD_DIR, "uploads")
+
+    def test_upload_dirs_accept_valid_relative_paths(self) -> None:
+        settings = self.load_settings(
+            """
+            APP_ENV=dev
+            LOCAL_UPLOAD_DIR=data/uploads
+            OSS_UPLOAD_DIR=oss-assets
+            """
+        )
+
+        self.assertEqual(settings.LOCAL_UPLOAD_DIR, "data/uploads")
+        self.assertEqual(settings.OSS_UPLOAD_DIR, "oss-assets")
+
+    def test_upload_dirs_reject_absolute_paths(self) -> None:
+        with self.assertRaisesRegex(ValueError, "上传目录必须为相对路径"):
+            self.load_settings(
+                """
+                APP_ENV=dev
+                LOCAL_UPLOAD_DIR=/absolute/path
+                """
+            )
+
+        with self.assertRaisesRegex(ValueError, "上传目录必须为相对路径"):
+            self.load_settings(
+                """
+                APP_ENV=dev
+                OSS_UPLOAD_DIR=C:\\uploads
+                """
+            )
+
+    def test_upload_dirs_reject_parent_traversal_segments(self) -> None:
+        with self.assertRaisesRegex(ValueError, "上传目录不能包含 '\\.\\.' 段"):
+            self.load_settings(
+                """
+                APP_ENV=dev
+                LOCAL_UPLOAD_DIR=../escaped
+                """
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

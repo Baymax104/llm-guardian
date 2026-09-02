@@ -28,24 +28,20 @@ class LoginPageImageMode(str, Enum):
 
 class StorageSettingsUpdate(BaseModel):
     provider: StorageProvider = Field(default=StorageProvider.LOCAL, description="存储模式")
-    local_upload_dir: str = Field(default="uploads", description="本地上传目录")
     local_full_url: str = Field(default="", description="本地完整访问地址")
     oss_access_key_id: str = Field(default="", description="OSS AccessKey ID")
     oss_access_key_secret: str = Field(default="", description="OSS AccessKey Secret")
     oss_bucket_name: str = Field(default="", description="OSS Bucket 名称")
     oss_endpoint: str = Field(default="", description="OSS Endpoint")
     oss_bucket_domain: str = Field(default="", description="OSS 自定义域名")
-    oss_upload_dir: str = Field(default="uploads", description="OSS 上传目录")
 
     @field_validator(
-        "local_upload_dir",
         "local_full_url",
         "oss_access_key_id",
         "oss_access_key_secret",
         "oss_bucket_name",
         "oss_endpoint",
         "oss_bucket_domain",
-        "oss_upload_dir",
         mode="before",
     )
     @classmethod
@@ -55,12 +51,6 @@ class StorageSettingsUpdate(BaseModel):
         if isinstance(value, str):
             return value.strip()
         return str(value).strip()
-
-    @field_validator("local_upload_dir", "oss_upload_dir")
-    @classmethod
-    def normalize_upload_dir(cls, value: str) -> str:
-        normalized = value.strip().strip("/")
-        return normalized or "uploads"
 
     @model_validator(mode="after")
     def validate_oss_required_fields(self) -> "StorageSettingsUpdate":
@@ -81,7 +71,8 @@ class StorageSettingsUpdate(BaseModel):
 
 
 class StorageSettingsDetail(StorageSettingsUpdate):
-    local_url_prefix: str = Field(..., description="本地存储访问前缀")
+    """存储设置响应模型（上传目录为静态配置，不在响应中回显）。"""
+    pass
 
 
 class ApplicationSettingsUpdate(BaseModel):

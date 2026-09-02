@@ -66,19 +66,21 @@ class SecurityRuntimeSettings(BaseModel):
 
 
 class StorageRuntimeSettings(BaseModel):
-    """存储运行时配置（DB key: storage_config）。"""
+    """存储运行时配置（DB key: storage_config）。
+
+    注意：上传目录（LOCAL_UPLOAD_DIR / OSS_UPLOAD_DIR）为静态启动配置，
+    存于 Settings，不在本模型中。
+    """
 
     model_config = ConfigDict(frozen=True)
 
     provider: str = Field(default="local", description="存储模式（local/oss）")
-    local_upload_dir: str = Field(default="uploads", description="本地上传目录")
     local_full_url: str = Field(default="", description="本地完整访问地址")
     oss_access_key_id: str = Field(default="", description="OSS AccessKey ID")
     oss_access_key_secret: str = Field(default="", description="OSS AccessKey Secret")
     oss_bucket_name: str = Field(default="", description="OSS Bucket 名称")
     oss_endpoint: str = Field(default="", description="OSS Endpoint")
     oss_bucket_domain: str = Field(default="", description="OSS 自定义域名")
-    oss_upload_dir: str = Field(default="uploads", description="OSS 上传目录")
 
 
 class RuntimeConfig:

@@ -100,12 +100,13 @@ class UploadService:
         path = os.path.join(upload_dir, file_type, date_str)
         return path.replace("\\", "/")
 
-    def generate_local_path(self, storage_settings: dict, file_type: str = "common") -> str:
+    def generate_local_path(self, file_type: str = "common") -> str:
         """
         Generate a local-storage path based on file type and the current date.
 
+        The upload directory comes from the static setting ``LOCAL_UPLOAD_DIR``.
+
         Args:
-            storage_settings: Current storage configuration.
             file_type: File category used for classification, such as image or document.
 
         Returns:
@@ -113,8 +114,8 @@ class UploadService:
         """
         today = datetime.now()
         date_str = today.strftime("%Y%m%d")  # Use a compact YYYYMMDD date format.
-        local_upload_dir = storage_settings["local_upload_dir"]
-        local_url_prefix = storage_settings["local_url_prefix"]
+        local_upload_dir = settings.LOCAL_UPLOAD_DIR.strip("/")
+        local_url_prefix = f"/static/{local_upload_dir}"
 
         # Local filesystem path.
         fs_path = os.path.join(settings.storage_root_path, local_upload_dir, file_type, date_str)
@@ -239,7 +240,7 @@ class UploadService:
         try:
             # Resolve the local storage path.
             local_storage_full_url = storage_settings["local_full_url"]
-            fs_path, url_path = self.generate_local_path(storage_settings, file_type)
+            fs_path, url_path = self.generate_local_path(file_type)
 
             # Full file path.
             file_path = os.path.join(fs_path, filename)
@@ -285,7 +286,7 @@ class UploadService:
         bucket = self.build_oss_bucket(storage_settings)
 
         # Build the final OSS object path, including date-based directory segmentation.
-        upload_dir = storage_settings.get("oss_upload_dir") or "uploads"
+        upload_dir = settings.OSS_UPLOAD_DIR
         oss_path = self.generate_oss_path(upload_dir, file_type)
         # Join the path with os.path.join, then normalize it to OSS path format.
         oss_file_path = os.path.join(oss_path, oss_file_name).replace("\\", "/")
@@ -408,7 +409,7 @@ class UploadService:
             bucket = self.build_oss_bucket(storage_settings)
 
             # Build the full prefix with os.path.join and normalize separators.
-            upload_dir = storage_settings.get("oss_upload_dir") or "uploads"
+            upload_dir = settings.OSS_UPLOAD_DIR
             if prefix:
                 full_prefix = os.path.join(upload_dir, prefix).replace("\\", "/")
             else:
@@ -526,7 +527,7 @@ class UploadService:
             bucket = self.build_oss_bucket(storage_settings)
 
             # Build the full prefix.
-            upload_dir = storage_settings.get("oss_upload_dir") or "uploads"
+            upload_dir = settings.OSS_UPLOAD_DIR
             if prefix:
                 full_prefix = os.path.join(upload_dir, prefix).replace("\\", "/")
             else:

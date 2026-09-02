@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     BASE_DIR: Path = Field(default_factory=get_root_path, description="项目根目录")
     LOGS_ROOT: str = Field(default="app/logs", description="日志目录")
     LOG_ENABLE_ACCESS_LOG: bool = Field(default=True, description="是否启用访问日志（装配期生效）")
+    LOCAL_UPLOAD_DIR: str = Field(default="uploads", description="本地上传目录（静态配置，修改需重启）")
+    OSS_UPLOAD_DIR: str = Field(default="uploads", description="OSS 上传目录（静态配置，修改需重启）")
 
     # Security settings.
     SECRET_KEY: str = Field(default="", description="应用密钥")
@@ -88,6 +90,19 @@ class Settings(BaseSettings):
 
     # Date and time formatting.
     DATETIME_FORMAT: str = Field(default="%Y-%m-%d %H:%M:%S", description="日期时间格式")
+
+    @field_validator("LOCAL_UPLOAD_DIR", "OSS_UPLOAD_DIR")
+    @classmethod
+    def validate_upload_dir(cls, value: str) -> str:
+        """校验上传目录：strip、非空、必须为相对路径且不含 '..' 段（启动期 fail-fast）。"""
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("上传目录不能为空")
+        if normalized.startswith(("/", "\\")) or (len(normalized) > 1 and normalized[1] == ":"):
+            raise ValueError(f"上传目录必须为相对路径: {value!r}")
+        if ".." in normalized.replace("\\", "/").split("/"):
+            raise ValueError(f"上传目录不能包含 '..' 段: {value!r}")
+        return normalized
 
     @field_validator(
         "APP_ENV",
@@ -279,6 +294,7 @@ def print_startup_info():
     print(f"📂 Project root path: {settings.BASE_DIR}")
     print(f"📋 Log path: {settings.logs_path}")
     print(f"💾 Static storage root path: {settings.storage_root_path}")
+    print(f"📤 Upload dir (local/oss): {settings.LOCAL_UPLOAD_DIR} / {settings.OSS_UPLOAD_DIR}")
     print("=" * 50)
 
 

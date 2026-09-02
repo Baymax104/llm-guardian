@@ -79,20 +79,17 @@ const defaultSecurityValues = {
 
 const defaultStorageValues = {
   provider: 'local',
-  local_upload_dir: 'uploads',
   local_full_url: '',
   oss_access_key_id: '',
   oss_access_key_secret: '',
   oss_bucket_name: '',
   oss_endpoint: '',
   oss_bucket_domain: '',
-  oss_upload_dir: 'uploads',
 }
 
 const maxLoginPageImageSize = 10 * 1024 * 1024
 
 const localFieldConfig = [
-  { key: 'local_upload_dir', label: '本地上传目录', placeholder: '例如 uploads' },
   { key: 'local_full_url', label: '本地完整访问地址', placeholder: '可选，例如 https://files.example.com' },
 ]
 
@@ -102,7 +99,6 @@ const ossFieldConfig = [
   { key: 'oss_bucket_name', label: 'Bucket 名称', placeholder: '例如 media-assets' },
   { key: 'oss_endpoint', label: 'Endpoint', placeholder: '例如 oss-cn-hangzhou.aliyuncs.com' },
   { key: 'oss_bucket_domain', label: '自定义域名', placeholder: '可选，例如 cdn.example.com' },
-  { key: 'oss_upload_dir', label: '上传目录', placeholder: '例如 uploads' },
 ]
 
 const normalizeWhitelistItems = (value = '') =>
@@ -160,8 +156,6 @@ const validateSecuritySettings = (values) => {
 
 const validateStorageSettings = (values) => {
   const errors = {}
-  if (!values.local_upload_dir.trim()) errors.local_upload_dir = '请填写本地上传目录'
-  if (!values.oss_upload_dir.trim()) errors.oss_upload_dir = '请填写上传目录'
 
   if (values.provider === 'oss') {
     if (!values.oss_access_key_id.trim()) errors.oss_access_key_id = '启用对象存储时必须填写 AccessKey ID'
@@ -280,14 +274,12 @@ const SystemSettings = () => {
       })
       setStorageValues({
         provider: storageData.provider || defaultStorageValues.provider,
-        local_upload_dir: storageData.local_upload_dir || defaultStorageValues.local_upload_dir,
         local_full_url: storageData.local_full_url || '',
         oss_access_key_id: storageData.oss_access_key_id || '',
         oss_access_key_secret: storageData.oss_access_key_secret || '',
         oss_bucket_name: storageData.oss_bucket_name || '',
         oss_endpoint: storageData.oss_endpoint || '',
         oss_bucket_domain: storageData.oss_bucket_domain || '',
-        oss_upload_dir: storageData.oss_upload_dir || defaultStorageValues.oss_upload_dir,
       })
     } catch (error) {
       handleError(error, '获取系统设置失败')
@@ -503,14 +495,12 @@ const SystemSettings = () => {
 
       setStorageValues({
         provider: data.provider || defaultStorageValues.provider,
-        local_upload_dir: data.local_upload_dir || defaultStorageValues.local_upload_dir,
         local_full_url: data.local_full_url || '',
         oss_access_key_id: data.oss_access_key_id || '',
         oss_access_key_secret: data.oss_access_key_secret || '',
         oss_bucket_name: data.oss_bucket_name || '',
         oss_endpoint: data.oss_endpoint || '',
         oss_bucket_domain: data.oss_bucket_domain || '',
-        oss_upload_dir: data.oss_upload_dir || defaultStorageValues.oss_upload_dir,
       })
       showSuccess('存储设置已保存')
     } catch (error) {
@@ -1016,8 +1006,8 @@ const SystemSettings = () => {
                         <FieldGroup>
                           {localFieldConfig.map((field) => (
                             <Field key={field.key} data-invalid={Boolean(storageErrors[field.key])}>
-                              <FieldLabel htmlFor={field.key} required={field.key === 'local_upload_dir'}>{field.label}</FieldLabel>
-                              <Input id={field.key} value={storageValues[field.key]} required={field.key === 'local_upload_dir'} placeholder={field.placeholder} onChange={(event) => updateStorageField(field.key, event.target.value)} aria-invalid={Boolean(storageErrors[field.key])} />
+                              <FieldLabel htmlFor={field.key}>{field.label}</FieldLabel>
+                              <Input id={field.key} value={storageValues[field.key]} placeholder={field.placeholder} onChange={(event) => updateStorageField(field.key, event.target.value)} aria-invalid={Boolean(storageErrors[field.key])} />
                               <FieldError>{storageErrors[field.key]}</FieldError>
                             </Field>
                           ))}
@@ -1036,8 +1026,8 @@ const SystemSettings = () => {
                         <FieldGroup className="grid gap-4 md:grid-cols-2">
                           {ossFieldConfig.map((field) => (
                             <Field key={field.key} data-invalid={Boolean(storageErrors[field.key])} className={field.key === 'oss_bucket_domain' ? 'md:col-span-2' : undefined}>
-                              <FieldLabel htmlFor={field.key} required={field.key === 'oss_upload_dir' || (provider === 'oss' && ['oss_access_key_id', 'oss_access_key_secret', 'oss_bucket_name', 'oss_endpoint'].includes(field.key))}>{field.label}</FieldLabel>
-                              <Input id={field.key} type={field.type || 'text'} disabled={provider !== 'oss'} required={field.key === 'oss_upload_dir' || (provider === 'oss' && ['oss_access_key_id', 'oss_access_key_secret', 'oss_bucket_name', 'oss_endpoint'].includes(field.key))} value={storageValues[field.key]} placeholder={field.placeholder} onChange={(event) => updateStorageField(field.key, event.target.value)} aria-invalid={Boolean(storageErrors[field.key])} />
+                              <FieldLabel htmlFor={field.key} required={provider === 'oss' && ['oss_access_key_id', 'oss_access_key_secret', 'oss_bucket_name', 'oss_endpoint'].includes(field.key)}>{field.label}</FieldLabel>
+                              <Input id={field.key} type={field.type || 'text'} disabled={provider !== 'oss'} required={provider === 'oss' && ['oss_access_key_id', 'oss_access_key_secret', 'oss_bucket_name', 'oss_endpoint'].includes(field.key)} value={storageValues[field.key]} placeholder={field.placeholder} onChange={(event) => updateStorageField(field.key, event.target.value)} aria-invalid={Boolean(storageErrors[field.key])} />
                               <FieldError>{storageErrors[field.key]}</FieldError>
                             </Field>
                           ))}

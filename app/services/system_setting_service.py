@@ -71,10 +71,6 @@ class SystemSettingService:
     def build_default_storage_payload(self) -> dict:
         return StorageRuntimeSettings().model_dump()
 
-    @staticmethod
-    def build_local_url_prefix(local_upload_dir: str) -> str:
-        return f"/static/{local_upload_dir.strip('/')}"
-
     # ------------------------------------------------------------------
     # Detail 构造（读时 merge 兜底）
     # ------------------------------------------------------------------
@@ -82,10 +78,7 @@ class SystemSettingService:
     def build_storage_detail(self, payload: dict | None = None) -> StorageSettingsDetail:
         merged_payload = {**self.build_default_storage_payload(), **(payload or {})}
         normalized_payload = StorageSettingsUpdate(**merged_payload).model_dump()
-        return StorageSettingsDetail(
-            **normalized_payload,
-            local_url_prefix=self.build_local_url_prefix(normalized_payload["local_upload_dir"]),
-        )
+        return StorageSettingsDetail(**normalized_payload)
 
     def build_application_detail(self, payload: dict | None = None) -> ApplicationSettingsDetail:
         merged_payload = {**self.build_default_application_payload(), **(payload or {})}
@@ -235,9 +228,6 @@ class SystemSettingService:
     async def get_runtime_storage_settings(self) -> dict:
         """运行期存储配置（内存副本，消费点即时生效）。
 
-        local_url_prefix 为派生键（由 local_upload_dir 计算），不落库也不进模型，
-        在输出时补齐以保持与历史响应契约一致（10 键）。
+        上传目录为静态配置（Settings），不在本响应中；仅返回 7 个热更字段。
         """
-        payload = self.runtime_config.storage.model_dump()
-        payload["local_url_prefix"] = self.build_local_url_prefix(payload["local_upload_dir"])
-        return payload
+        return self.runtime_config.storage.model_dump()
