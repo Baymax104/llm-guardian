@@ -21,6 +21,7 @@ dependencies = [
     "tortoise-orm==0.25.4",
     "pillow==11.1.0",
     "dependency-injector>=4.45",
+    "guardrails-ai>=0.11.0",
 ]
 
 [build-system]
