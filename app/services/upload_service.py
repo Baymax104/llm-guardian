@@ -42,6 +42,7 @@ class UploadService:
         return os.path.splitext(filename)[1] if "." in filename else ""
 
     async def get_storage_settings(self) -> dict:
+        """Return the in-memory runtime storage settings (no DB hit per upload)."""
         return await self.system_setting_service.get_runtime_storage_settings()
 
     @staticmethod

@@ -9,7 +9,7 @@ from fastapi.responses import Response
 from starlette.requests import Request
 
 from app.core.container import container
-from app.core.dependency import AuthControl, PermissionControl
+from app.core.dependency import auth_control, permission_control
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.middlewares import HttpAuditLogMiddleware
 from app.settings import settings
@@ -189,19 +189,11 @@ class AuthControlSecurityTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["aud"], JWT_TOKEN_AUDIENCE)
         self.assertEqual(payload["iss"], JWT_TOKEN_ISSUER)
 
-    async def test_initialize_clears_rate_limit_buckets(self) -> None:
-        bucket_queryset = SimpleNamespace(delete=AsyncMock())
-
-        with patch("app.core.dependency.RateLimitBucket.all", return_value=bucket_queryset):
-            await AuthControl.initialize()
-
-        bucket_queryset.delete.assert_awaited_once()
-
     async def test_dev_token_is_not_accepted(self) -> None:
         request = make_request()
 
         with self.assertRaisesRegex(AuthenticationError, "无效的Token"):
-            await AuthControl.is_authed(request, "Bearer dev")
+            await auth_control.is_authed(request, "Bearer dev")
 
     async def test_access_token_requires_matching_session_version(self) -> None:
         request = make_request()
@@ -213,42 +205,68 @@ class AuthControlSecurityTestCase(unittest.IsolatedAsyncioTestCase):
             session_version=1,
         )
 
-        with patch("app.core.dependency.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(auth_control.user_repository, "get", new=AsyncMock(return_value=user)):
             with self.assertRaisesRegex(AuthenticationError, "登录状态已失效"):
-                await AuthControl.is_authed(request, f"Bearer {access_token}")
+                await auth_control.is_authed(request, f"Bearer {access_token}")
 
     async def test_permission_control_allows_api_granted_by_role(self) -> None:
-        request = make_route_request(path="/api/v1/user/list")
         user = DummyUser(is_superuser=False)
+        access_token = create_access_token(
+            user_id=user.id,
+            username=user.username,
+            is_superuser=user.is_superuser,
+            session_version=user.session_version,
+        )
+        request = make_route_request(
+            path="/api/v1/user/list",
+            headers=[(b"authorization", f"Bearer {access_token}".encode())],
+        )
 
         with (
-            patch(
-                "app.core.dependency.role_repository.list_permissions_for_user",
+            patch.object(auth_control.user_repository, "get", new=AsyncMock(return_value=user)),
+            patch.object(auth_control, "enforce_rate_limit", new=AsyncMock()),
+            patch.object(
+                permission_control.role_repository,
+                "list_permissions_for_user",
                 new=AsyncMock(return_value={"menu_paths": ["/system/users"], "api_ids": [1]}),
             ),
-            patch(
-                "app.core.dependency.api_repository.list_permission_keys_by_ids",
+            patch.object(
+                permission_control.api_repository,
+                "list_permission_keys_by_ids",
                 new=AsyncMock(return_value=["get/api/v1/user/list"]),
             ),
         ):
-            await PermissionControl.has_permission(request, current_user=user)
+            await permission_control.has_permission(request)
 
     async def test_permission_control_rejects_missing_api_grant(self) -> None:
-        request = make_route_request(path="/api/v1/user/list")
         user = DummyUser(is_superuser=False)
+        access_token = create_access_token(
+            user_id=user.id,
+            username=user.username,
+            is_superuser=user.is_superuser,
+            session_version=user.session_version,
+        )
+        request = make_route_request(
+            path="/api/v1/user/list",
+            headers=[(b"authorization", f"Bearer {access_token}".encode())],
+        )
 
         with (
-            patch(
-                "app.core.dependency.role_repository.list_permissions_for_user",
+            patch.object(auth_control.user_repository, "get", new=AsyncMock(return_value=user)),
+            patch.object(auth_control, "enforce_rate_limit", new=AsyncMock()),
+            patch.object(
+                permission_control.role_repository,
+                "list_permissions_for_user",
                 new=AsyncMock(return_value={"menu_paths": ["/dashboard"], "api_ids": []}),
             ),
-            patch(
-                "app.core.dependency.api_repository.list_permission_keys_by_ids",
+            patch.object(
+                permission_control.api_repository,
+                "list_permission_keys_by_ids",
                 new=AsyncMock(return_value=[]),
             ),
         ):
             with self.assertRaisesRegex(AuthorizationError, "权限不足"):
-                await PermissionControl.has_permission(request, current_user=user)
+                await permission_control.has_permission(request)
 
     async def test_trusted_proxy_header_uses_original_client_ip(self) -> None:
         request = make_route_request(
@@ -257,10 +275,10 @@ class AuthControlSecurityTestCase(unittest.IsolatedAsyncioTestCase):
         )
 
         with (
-            patch.object(AuthControl, "_trust_proxy_headers", True),
-            patch.object(AuthControl, "_trusted_proxy_ips", {"10.0.0.1"}),
+            patch.object(settings, "TRUST_PROXY_HEADERS", True),
+            patch.object(type(settings), "trusted_proxy_ips", ["10.0.0.1"]),
         ):
-            self.assertEqual(AuthControl.get_client_ip(request), "203.0.113.10")
+            self.assertEqual(auth_control.get_client_ip(request), "203.0.113.10")
 
     async def test_untrusted_proxy_header_is_ignored(self) -> None:
         request = make_route_request(
@@ -269,10 +287,10 @@ class AuthControlSecurityTestCase(unittest.IsolatedAsyncioTestCase):
         )
 
         with (
-            patch.object(AuthControl, "_trust_proxy_headers", True),
-            patch.object(AuthControl, "_trusted_proxy_ips", {"10.0.0.1"}),
+            patch.object(settings, "TRUST_PROXY_HEADERS", True),
+            patch.object(type(settings), "trusted_proxy_ips", ["10.0.0.1"]),
         ):
-            self.assertEqual(AuthControl.get_client_ip(request), "198.51.100.7")
+            self.assertEqual(auth_control.get_client_ip(request), "198.51.100.7")
 
 
 class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):

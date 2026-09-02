@@ -78,6 +78,10 @@ def _build_status_distribution(rows: list[dict]) -> list[dict]:
 
 
 async def get_platform_overview() -> dict:
+    # Imported lazily: overview is imported by auth_service, which is imported
+    # by the container (overview -> container -> auth_service -> overview).
+    from app.core.container import container
+
     today_start = datetime.combine(datetime.now().date(), time.min)
     today_end = today_start + timedelta(days=1)
     trend_start = today_start - timedelta(days=6)
@@ -133,7 +137,7 @@ async def get_platform_overview() -> dict:
             "today_audit_total": today_audit_total,
         },
         "system": {
-            "app_title": settings.APP_TITLE,
+            "app_title": container.runtime_config().application.app_title,
             "version": settings.VERSION,
             "environment": settings.APP_ENV,
             "database": settings.DB_CONNECTION,

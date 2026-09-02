@@ -67,9 +67,6 @@ async def _application_settings_from_form(form, upload_service: UploadService) -
         value = form.get(field)
         if value is not None:
             data[field] = value
-    debug_value = form.get("debug")
-    if debug_value is not None:
-        data["debug"] = debug_value
 
     return _build_application_settings(data)
 
@@ -142,12 +139,11 @@ async def get_logging_settings(
 @inject
 async def update_security_settings(
     payload: SecuritySettingsUpdate,
-    request: Request,
     current_user: CurrentUser,
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
-    data = await system_setting_service.update_security_settings(payload, app=request.app)
+    data = await system_setting_service.update_security_settings(payload)
     return Success(data=data, msg="安全设置已更新")
 
 
@@ -155,12 +151,11 @@ async def update_security_settings(
 @inject
 async def update_logging_settings(
     payload: LoggingSettingsUpdate,
-    request: Request,
     current_user: CurrentUser,
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
-    data = await system_setting_service.update_logging_settings(payload, app=request.app)
+    data = await system_setting_service.update_logging_settings(payload)
     return Success(data=data, msg="日志设置已更新")
 
 

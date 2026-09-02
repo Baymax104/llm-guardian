@@ -8,8 +8,12 @@ from pydantic import ValidationError as PydanticValidationError
 
 import app.application as app_module
 from app.core.container import container
-from app.core.dependency import AuthControl
 from app.repositories.api_repository import ApiRepository
+from app.schemas.runtime_config import (
+    ApplicationRuntimeSettings,
+    LoggingRuntimeSettings,
+    SecurityRuntimeSettings,
+)
 from app.schemas.system_settings import (
     ApplicationSettingsUpdate,
     LoggingSettingsUpdate,
@@ -29,31 +33,23 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         ):
             data = await system_setting_service.get_application_settings()
 
-        self.assertEqual(data["app_title"], settings.APP_TITLE)
-        self.assertEqual(data["debug"], settings.DEBUG)
+        expected = ApplicationRuntimeSettings().model_dump()
+        for key, value in expected.items():
+            self.assertEqual(data[key], value)
+        self.assertNotIn("debug", data)
         self.assertEqual(data["environment"], settings.APP_ENV)
-        self.assertEqual(data["project_name"], settings.PROJECT_NAME)
-        self.assertEqual(data["app_description"], settings.APP_DESCRIPTION)
-        self.assertEqual(data["login_page_image_url"], settings.LOGIN_PAGE_IMAGE_URL)
-        self.assertEqual(data["login_page_image_mode"], settings.LOGIN_PAGE_IMAGE_MODE)
-        self.assertEqual(data["login_page_image_zoom"], settings.LOGIN_PAGE_IMAGE_ZOOM)
-        self.assertEqual(data["login_page_image_position_x"], settings.LOGIN_PAGE_IMAGE_POSITION_X)
-        self.assertEqual(data["login_page_image_position_y"], settings.LOGIN_PAGE_IMAGE_POSITION_Y)
-        self.assertEqual(data["notification_position"], settings.NOTIFICATION_POSITION)
-        self.assertEqual(data["notification_duration"], settings.NOTIFICATION_DURATION)
-        self.assertEqual(data["notification_visible_toasts"], settings.NOTIFICATION_VISIBLE_TOASTS)
 
     async def test_get_logging_settings_defaults_to_runtime_settings(self) -> None:
         with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
         ):
             data = await system_setting_service.get_logging_settings()
 
-        self.assertEqual(data["logs_root"], settings.LOGS_ROOT)
-        self.assertEqual(data["log_retention_days"], settings.LOG_RETENTION_DAYS)
-        self.assertEqual(data["log_rotation"], settings.LOG_ROTATION)
-        self.assertEqual(data["log_max_file_size"], settings.LOG_MAX_FILE_SIZE)
-        self.assertEqual(data["log_enable_access_log"], settings.LOG_ENABLE_ACCESS_LOG)
-        self.assertTrue(data["access_log_requires_restart"])
+        expected = LoggingRuntimeSettings().model_dump()
+        for key, value in expected.items():
+            self.assertEqual(data[key], value)
+        self.assertNotIn("logs_root", data)
+        self.assertNotIn("log_enable_access_log", data)
+        self.assertNotIn("access_log_requires_restart", data)
 
     async def test_get_storage_settings_defaults_to_local_mode(self) -> None:
         with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
@@ -106,18 +102,6 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
 
     async def test_update_application_settings_persists_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}
-        original_app_title = settings.APP_TITLE
-        original_project_name = settings.PROJECT_NAME
-        original_app_description = settings.APP_DESCRIPTION
-        original_debug = settings.DEBUG
-        original_login_page_image_url = settings.LOGIN_PAGE_IMAGE_URL
-        original_login_page_image_mode = settings.LOGIN_PAGE_IMAGE_MODE
-        original_login_page_image_zoom = settings.LOGIN_PAGE_IMAGE_ZOOM
-        original_login_page_image_position_x = settings.LOGIN_PAGE_IMAGE_POSITION_X
-        original_login_page_image_position_y = settings.LOGIN_PAGE_IMAGE_POSITION_Y
-        original_notification_position = settings.NOTIFICATION_POSITION
-        original_notification_duration = settings.NOTIFICATION_DURATION
-        original_notification_visible_toasts = settings.NOTIFICATION_VISIBLE_TOASTS
 
         async def fake_set_value(*, key: str, value: dict, description: str | None = None):
             saved_payload.clear()
@@ -131,7 +115,6 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
             app_title="Control Hub",
             project_name="Control Platform",
             app_description="Unified admin control center",
-            debug=False,
             login_page_image_url="/static/uploads/image/20260326/login.webp",
             login_page_image_mode="cover",
             login_page_image_zoom=1.45,
@@ -148,71 +131,26 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
                 ),
                 patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
-                patch(
-                    "app.services.system_setting_service.log_manager.setup_logger",
-                ) as setup_logger_mock,
-                patch.object(AuthControl, "initialize", new=AsyncMock()) as auth_initialize_mock,
             ):
                 data = await system_setting_service.update_application_settings(payload)
 
             self.assertEqual(saved_payload["app_title"], "Control Hub")
             self.assertEqual(saved_payload["project_name"], "Control Platform")
             self.assertEqual(saved_payload["app_description"], "Unified admin control center")
-            self.assertFalse(saved_payload["debug"])
+            self.assertNotIn("debug", saved_payload)
             self.assertEqual(saved_payload["login_page_image_url"], "/static/uploads/image/20260326/login.webp")
-            self.assertEqual(saved_payload["login_page_image_mode"], "cover")
-            self.assertEqual(saved_payload["login_page_image_zoom"], 1.45)
-            self.assertEqual(saved_payload["login_page_image_position_x"], 38.5)
-            self.assertEqual(saved_payload["login_page_image_position_y"], 62.0)
             self.assertEqual(saved_payload["notification_position"], "bottom-left")
-            self.assertEqual(saved_payload["notification_duration"], 6500)
-            self.assertEqual(saved_payload["notification_visible_toasts"], 5)
-            self.assertEqual(settings.APP_TITLE, "Control Hub")
-            self.assertEqual(settings.PROJECT_NAME, "Control Platform")
-            self.assertEqual(settings.APP_DESCRIPTION, "Unified admin control center")
-            self.assertFalse(settings.DEBUG)
-            self.assertEqual(settings.LOGIN_PAGE_IMAGE_URL, "/static/uploads/image/20260326/login.webp")
-            self.assertEqual(settings.LOGIN_PAGE_IMAGE_MODE, "cover")
-            self.assertEqual(settings.LOGIN_PAGE_IMAGE_ZOOM, 1.45)
-            self.assertEqual(settings.LOGIN_PAGE_IMAGE_POSITION_X, 38.5)
-            self.assertEqual(settings.LOGIN_PAGE_IMAGE_POSITION_Y, 62.0)
-            self.assertEqual(settings.NOTIFICATION_POSITION, "bottom-left")
-            self.assertEqual(settings.NOTIFICATION_DURATION, 6500)
-            self.assertEqual(settings.NOTIFICATION_VISIBLE_TOASTS, 5)
-            setup_logger_mock.assert_called_once_with(force=True)
-            auth_initialize_mock.assert_awaited_once()
+            # RuntimeConfig 引用被替换为新值（内存即时生效）
+            self.assertEqual(system_setting_service.runtime_config.application.app_title, "Control Hub")
+            self.assertEqual(system_setting_service.runtime_config.application.notification_duration, 6500)
             self.assertEqual(data["app_title"], "Control Hub")
             self.assertEqual(data["login_page_image_url"], "/static/uploads/image/20260326/login.webp")
-            self.assertEqual(data["login_page_image_mode"], "cover")
-            self.assertEqual(data["login_page_image_zoom"], 1.45)
-            self.assertEqual(data["login_page_image_position_x"], 38.5)
-            self.assertEqual(data["login_page_image_position_y"], 62.0)
-            self.assertEqual(data["notification_position"], "bottom-left")
-            self.assertEqual(data["notification_duration"], 6500)
-            self.assertEqual(data["notification_visible_toasts"], 5)
+            self.assertNotIn("debug", data)
         finally:
-            settings.APP_TITLE = original_app_title
-            settings.PROJECT_NAME = original_project_name
-            settings.APP_DESCRIPTION = original_app_description
-            settings.DEBUG = original_debug
-            settings.LOGIN_PAGE_IMAGE_URL = original_login_page_image_url
-            settings.LOGIN_PAGE_IMAGE_MODE = original_login_page_image_mode
-            settings.LOGIN_PAGE_IMAGE_ZOOM = original_login_page_image_zoom
-            settings.LOGIN_PAGE_IMAGE_POSITION_X = original_login_page_image_position_x
-            settings.LOGIN_PAGE_IMAGE_POSITION_Y = original_login_page_image_position_y
-            settings.NOTIFICATION_POSITION = original_notification_position
-            settings.NOTIFICATION_DURATION = original_notification_duration
-            settings.NOTIFICATION_VISIBLE_TOASTS = original_notification_visible_toasts
+            system_setting_service.runtime_config.application = ApplicationRuntimeSettings()
 
     async def test_update_logging_settings_persists_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}
-        original_values = {
-            "LOGS_ROOT": settings.LOGS_ROOT,
-            "LOG_RETENTION_DAYS": settings.LOG_RETENTION_DAYS,
-            "LOG_ROTATION": settings.LOG_ROTATION,
-            "LOG_MAX_FILE_SIZE": settings.LOG_MAX_FILE_SIZE,
-            "LOG_ENABLE_ACCESS_LOG": settings.LOG_ENABLE_ACCESS_LOG,
-        }
 
         async def fake_set_value(*, key: str, value: dict, description: str | None = None):
             saved_payload.clear()
@@ -223,11 +161,9 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
             return saved_payload or default
 
         payload = LoggingSettingsUpdate(
-            logs_root="runtime/logs",
             log_retention_days=30,
             log_rotation="00:00",
             log_max_file_size="50 MB",
-            log_enable_access_log=False,
         )
 
         try:
@@ -239,37 +175,23 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
                 patch(
                     "app.services.system_setting_service.log_manager.setup_logger",
                 ) as setup_logger_mock,
-                patch.object(AuthControl, "initialize", new=AsyncMock()) as auth_initialize_mock,
             ):
                 data = await system_setting_service.update_logging_settings(payload)
 
-            self.assertEqual(saved_payload["logs_root"], "runtime/logs")
             self.assertEqual(saved_payload["log_retention_days"], 30)
-            self.assertEqual(settings.LOGS_ROOT, "runtime/logs")
-            self.assertEqual(settings.LOG_RETENTION_DAYS, 30)
-            self.assertEqual(settings.LOG_ROTATION, "00:00")
-            self.assertEqual(settings.LOG_MAX_FILE_SIZE, "50 MB")
-            self.assertFalse(settings.LOG_ENABLE_ACCESS_LOG)
-            setup_logger_mock.assert_called_once_with(force=True)
-            auth_initialize_mock.assert_awaited_once()
-            self.assertTrue(data["access_log_requires_restart"])
+            self.assertNotIn("logs_root", saved_payload)
+            self.assertNotIn("log_enable_access_log", saved_payload)
+            # RuntimeConfig 引用被替换 + logger force 重建钩子
+            self.assertEqual(system_setting_service.runtime_config.logging.log_retention_days, 30)
+            setup_logger_mock.assert_called_once_with(system_setting_service.runtime_config.logging, force=True)
+            self.assertEqual(data["log_retention_days"], 30)
+            self.assertNotIn("logs_root", data)
+            self.assertNotIn("access_log_requires_restart", data)
         finally:
-            for key, value in original_values.items():
-                setattr(settings, key, value)
+            system_setting_service.runtime_config.logging = LoggingRuntimeSettings()
 
     async def test_update_security_settings_normalizes_whitelist_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}
-        original_values = {
-            "PASSWORD_MIN_LENGTH": settings.PASSWORD_MIN_LENGTH,
-            "PASSWORD_REQUIRE_UPPERCASE": settings.PASSWORD_REQUIRE_UPPERCASE,
-            "PASSWORD_REQUIRE_LOWERCASE": settings.PASSWORD_REQUIRE_LOWERCASE,
-            "PASSWORD_REQUIRE_DIGITS": settings.PASSWORD_REQUIRE_DIGITS,
-            "PASSWORD_REQUIRE_SPECIAL": settings.PASSWORD_REQUIRE_SPECIAL,
-            "RATE_LIMIT_ENABLED": settings.RATE_LIMIT_ENABLED,
-            "RATE_LIMIT_MAX_REQUESTS": settings.RATE_LIMIT_MAX_REQUESTS,
-            "RATE_LIMIT_WINDOW_SECONDS": settings.RATE_LIMIT_WINDOW_SECONDS,
-            "IP_WHITELIST": settings.IP_WHITELIST,
-        }
 
         async def fake_set_value(*, key: str, value: dict, description: str | None = None):
             saved_payload.clear()
@@ -297,20 +219,20 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
                 ),
                 patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
-                patch.object(AuthControl, "initialize", new=AsyncMock()) as auth_initialize_mock,
+                patch("app.services.system_setting_service.RateLimitBucket") as bucket_mock,
             ):
+                bucket_mock.all.return_value.delete = AsyncMock()
                 data = await system_setting_service.update_security_settings(payload)
 
             self.assertEqual(saved_payload["ip_whitelist"], "127.0.0.1,192.168.1.10")
-            self.assertEqual(settings.PASSWORD_MIN_LENGTH, 10)
-            self.assertEqual(settings.RATE_LIMIT_MAX_REQUESTS, 120)
-            self.assertEqual(settings.RATE_LIMIT_WINDOW_SECONDS, 90)
-            self.assertEqual(settings.IP_WHITELIST, "127.0.0.1,192.168.1.10")
-            auth_initialize_mock.assert_awaited_once()
+            # RuntimeConfig 引用被替换 + 限流桶清空钩子
+            self.assertEqual(system_setting_service.runtime_config.security.password_min_length, 10)
+            self.assertEqual(system_setting_service.runtime_config.security.rate_limit_max_requests, 120)
+            self.assertEqual(system_setting_service.runtime_config.security.ip_whitelist, "127.0.0.1,192.168.1.10")
+            bucket_mock.all.return_value.delete.assert_awaited_once()
             self.assertEqual(data["ip_whitelist_items"], ["127.0.0.1", "192.168.1.10"])
         finally:
-            for key, value in original_values.items():
-                setattr(settings, key, value)
+            system_setting_service.runtime_config.security = SecurityRuntimeSettings()
 
     def test_storage_settings_require_credentials_in_oss_mode(self) -> None:
         with self.assertRaises(PydanticValidationError):

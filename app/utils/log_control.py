@@ -14,6 +14,7 @@ from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from loguru import logger
 
+from app.schemas.runtime_config import LoggingRuntimeSettings
 from app.settings import settings
 
 
@@ -34,36 +35,28 @@ class LogManager:
         # Whether logging has already been configured.
         self._is_configured = False
 
-    def get_log_config(self) -> dict:
-        """Return the effective log configuration."""
-        config = {
+    def get_log_config(self, logging_cfg: Optional[LoggingRuntimeSettings] = None) -> dict:
+        """Return the effective log configuration.
+
+        Hot-reloadable parameters come from the given runtime settings (or
+        factory defaults); the directory and debug level are static settings.
+        """
+        cfg = logging_cfg or LoggingRuntimeSettings()
+        return {
             "log_dir": str(settings.logs_path),
-            "log_retention_days": settings.LOG_RETENTION_DAYS,
-            "log_rotation": settings.LOG_ROTATION,
+            "log_retention_days": cfg.log_retention_days,
+            "log_rotation": cfg.log_rotation,
             "debug_mode": settings.DEBUG,
-            "max_file_size": settings.LOG_MAX_FILE_SIZE,
+            "max_file_size": cfg.log_max_file_size,
         }
 
-        # Apply production-focused overrides.
-        if settings.is_production:
-            config.update(
-                {
-                    "log_retention_days": 30,
-                    "log_rotation": "00:00",
-                    "debug_mode": False,
-                    "max_file_size": "50 MB",
-                }
-            )
-
-        return config
-
-    def setup_logger(self, force: bool = False, **kwargs):
+    def setup_logger(self, logging_cfg: Optional[LoggingRuntimeSettings] = None, *, force: bool = False):
         """
         Configure the application logger.
 
         Args:
+            logging_cfg: Runtime logging settings (factory defaults when omitted).
             force: Whether to force reconfiguration.
-            **kwargs: Logging configuration overrides.
         """
         if self._is_configured and not force:
             return logger
@@ -72,8 +65,7 @@ class LogManager:
             logger.remove()
             self._is_configured = False
 
-        config = self.get_log_config()
-        config.update(kwargs)
+        config = self.get_log_config(logging_cfg)
 
         # Remove the default handlers.
         logger.remove()
@@ -227,13 +219,14 @@ log_manager = LogManager()
 def init_logging():
     """
     Initialize the logging system.
-    Called during application startup.
+    Called during application startup (factory defaults; the lifespan may
+    force-rebuild with DB-loaded runtime settings).
     """
     log_manager.setup_logger()
 
     # Record startup information.
     logger.info("=" * 50)
-    logger.info(f"{settings.APP_TITLE} is starting...")
+    logger.info(f"Application (v{settings.VERSION}) is starting...")
     logger.info(f"Environment: {settings.APP_ENV}")
     logger.info(f"Debug mode: {settings.DEBUG}")
     logger.info(f"Project root: {settings.BASE_DIR}")

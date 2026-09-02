@@ -31,7 +31,6 @@ const defaultApplicationValues = {
   app_title: 'React FastAPI Admin',
   project_name: 'React FastAPI Admin',
   app_description: 'React FastAPI Admin Description',
-  debug: false,
   environment: 'dev',
   login_page_image_url: '',
   login_page_image_mode: 'contain',
@@ -61,12 +60,9 @@ const notificationPositionOptions = [
 ]
 
 const defaultLoggingValues = {
-  logs_root: 'app/logs',
   log_retention_days: '7',
   log_rotation: '1 day',
   log_max_file_size: '10 MB',
-  log_enable_access_log: true,
-  access_log_requires_restart: true,
 }
 
 const defaultSecurityValues = {
@@ -136,7 +132,6 @@ const validateLoggingSettings = (values) => {
   const errors = {}
   const retentionDays = Number(values.log_retention_days)
 
-  if (!values.logs_root.trim()) errors.logs_root = '请填写日志目录'
   if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 3650) {
     errors.log_retention_days = '日志保留天数必须为 1 到 3650 之间的整数'
   }
@@ -244,7 +239,6 @@ const SystemSettings = () => {
         app_title: applicationData.app_title || defaultApplicationValues.app_title,
         project_name: applicationData.project_name || defaultApplicationValues.project_name,
         app_description: applicationData.app_description || defaultApplicationValues.app_description,
-        debug: Boolean(applicationData.debug),
         environment: applicationData.environment || defaultApplicationValues.environment,
         login_page_image_url: applicationData.login_page_image_url || '',
         login_page_image_mode: applicationData.login_page_image_mode || defaultApplicationValues.login_page_image_mode,
@@ -269,12 +263,9 @@ const SystemSettings = () => {
         return ''
       })
       setLoggingValues({
-        logs_root: loggingData.logs_root || defaultLoggingValues.logs_root,
         log_retention_days: String(loggingData.log_retention_days || defaultLoggingValues.log_retention_days),
         log_rotation: loggingData.log_rotation || defaultLoggingValues.log_rotation,
         log_max_file_size: loggingData.log_max_file_size || defaultLoggingValues.log_max_file_size,
-        log_enable_access_log: loggingData.log_enable_access_log ?? defaultLoggingValues.log_enable_access_log,
-        access_log_requires_restart: loggingData.access_log_requires_restart ?? true,
       })
       setSecurityValues({
         password_min_length: String(securityData.password_min_length || defaultSecurityValues.password_min_length),
@@ -355,7 +346,6 @@ const SystemSettings = () => {
       payload.append('app_title', applicationValues.app_title.trim())
       payload.append('project_name', applicationValues.project_name.trim())
       payload.append('app_description', applicationValues.app_description.trim())
-      payload.append('debug', String(applicationValues.debug))
       payload.append('login_page_image_url', applicationValues.login_page_image_url.trim())
       payload.append('login_page_image_mode', applicationValues.login_page_image_mode || defaultApplicationValues.login_page_image_mode)
       payload.append('login_page_image_zoom', String(Number(applicationValues.login_page_image_zoom)))
@@ -380,7 +370,6 @@ const SystemSettings = () => {
         app_title: data.app_title || applicationValues.app_title.trim(),
         project_name: data.project_name || applicationValues.project_name.trim(),
         app_description: data.app_description || applicationValues.app_description.trim(),
-        debug: Boolean(data.debug),
         login_page_image_url: data.login_page_image_url || '',
         login_page_image_mode: data.login_page_image_mode || applicationValues.login_page_image_mode,
         login_page_image_zoom: Number(data.login_page_image_zoom ?? applicationValues.login_page_image_zoom),
@@ -434,22 +423,17 @@ const SystemSettings = () => {
     setSavingSection('logging')
     try {
       const payload = {
-        logs_root: loggingValues.logs_root.trim(),
         log_retention_days: Number(loggingValues.log_retention_days),
         log_rotation: loggingValues.log_rotation.trim(),
         log_max_file_size: loggingValues.log_max_file_size.trim(),
-        log_enable_access_log: loggingValues.log_enable_access_log,
       }
       const response = await api.systemSettings.updateLoggingSettings(payload)
       const data = response.data || payload
 
       setLoggingValues({
-        logs_root: data.logs_root || payload.logs_root,
         log_retention_days: String(data.log_retention_days || payload.log_retention_days),
         log_rotation: data.log_rotation || payload.log_rotation,
         log_max_file_size: data.log_max_file_size || payload.log_max_file_size,
-        log_enable_access_log: Boolean(data.log_enable_access_log),
-        access_log_requires_restart: data.access_log_requires_restart ?? true,
       })
       showSuccess('日志设置已保存')
     } catch (error) {
@@ -594,7 +578,6 @@ const SystemSettings = () => {
   const statusBadges = useMemo(
     () => [
       { label: '当前环境', value: applicationValues.environment || defaultApplicationValues.environment },
-      { label: '调试模式', value: applicationValues.debug ? '已启用' : '已关闭' },
       { label: '登录页图片', value: pendingLoginImageFile ? '待保存' : (applicationValues.login_page_image_url ? '已自定义' : '默认插画') },
       {
         label: '图片模式',
@@ -605,7 +588,6 @@ const SystemSettings = () => {
         label: '通知位置',
         value: notificationPositionOptions.find((item) => item.value === applicationValues.notification_position)?.label || '右上角',
       },
-      { label: '日志目录', value: loggingValues.logs_root || defaultLoggingValues.logs_root },
       {
         label: '限流',
         value: securityValues.rate_limit_enabled
@@ -616,13 +598,11 @@ const SystemSettings = () => {
       { label: '存储模式', value: provider === 'oss' ? '对象存储' : '本地存储' },
     ],
     [
-      applicationValues.debug,
       applicationValues.environment,
       applicationValues.login_page_image_url,
       applicationValues.login_page_image_mode,
       applicationValues.login_page_image_zoom,
       applicationValues.notification_position,
-      loggingValues.logs_root,
       provider,
       pendingLoginImageFile,
       securityValues.rate_limit_enabled,
@@ -714,7 +694,6 @@ const SystemSettings = () => {
                             readOnly
                           />
                         </Field>
-                        <ToggleField label="DEBUG" description="生产环境下后端会拒绝启用调试模式" checked={applicationValues.debug} onCheckedChange={(checked) => updateApplicationField('debug', checked)} />
                         <Field>
                           <FieldLabel htmlFor="notification-position">通知显示位置</FieldLabel>
                           <Select
@@ -898,11 +877,6 @@ const SystemSettings = () => {
                       </CardHeader>
                       <CardContent>
                         <FieldGroup className="grid gap-4">
-                          <Field data-invalid={Boolean(loggingErrors.logs_root)}>
-                            <FieldLabel htmlFor="logs-root" required>LOGS_ROOT</FieldLabel>
-                            <Input id="logs-root" value={loggingValues.logs_root} onChange={(event) => updateLoggingField('logs_root', event.target.value)} aria-invalid={Boolean(loggingErrors.logs_root)} />
-                            <FieldError>{loggingErrors.logs_root}</FieldError>
-                          </Field>
                           <Field data-invalid={Boolean(loggingErrors.log_retention_days)}>
                             <FieldLabel htmlFor="log-retention-days" required>LOG_RETENTION_DAYS</FieldLabel>
                             <Input id="log-retention-days" type="number" min="1" value={loggingValues.log_retention_days} onChange={(event) => updateLoggingField('log_retention_days', event.target.value)} aria-invalid={Boolean(loggingErrors.log_retention_days)} />
@@ -919,20 +893,6 @@ const SystemSettings = () => {
                             <FieldError>{loggingErrors.log_max_file_size}</FieldError>
                           </Field>
                         </FieldGroup>
-                      </CardContent>
-                    </Card>
-
-                    <Card size="sm">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                          <ServerCogIcon className="size-4" />
-                          访问日志
-                        </CardTitle>
-                        <CardDescription>访问日志开关会影响中间件挂载行为</CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex flex-col gap-4">
-                        <ToggleField label="LOG_ENABLE_ACCESS_LOG" description={loggingValues.access_log_requires_restart ? '该开关保存后会持久化，重启应用后完全生效' : '该开关保存后立即生效'} checked={loggingValues.log_enable_access_log} onCheckedChange={(checked) => updateLoggingField('log_enable_access_log', checked)} />
-                        {loggingValues.access_log_requires_restart ? <div className="rounded-lg border bg-muted/20 p-4 text-sm text-muted-foreground">当前实现中，访问日志中间件在应用启动时装配。修改此开关后，应用重启后会完全按新值工作。</div> : null}
                       </CardContent>
                     </Card>
                   </div>

@@ -4,8 +4,6 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.settings import settings
-
 
 class StorageProvider(str, Enum):
     LOCAL = "local"
@@ -90,7 +88,6 @@ class ApplicationSettingsUpdate(BaseModel):
     app_title: str = Field(default="React FastAPI Admin", description="应用标题")
     project_name: str = Field(default="React FastAPI Admin", description="项目名称")
     app_description: str = Field(default="React FastAPI Admin Description", description="应用描述")
-    debug: bool = Field(default=False, description="调试模式")
     login_page_image_url: str = Field(default="", description="登录页展示图片地址")
     login_page_image_mode: LoginPageImageMode = Field(
         default=LoginPageImageMode.CONTAIN,
@@ -122,8 +119,6 @@ class ApplicationSettingsUpdate(BaseModel):
             self.project_name = self.app_title
         if not self.app_description:
             self.app_description = "React FastAPI Admin Description"
-        if settings.is_production and self.debug:
-            raise ValueError("生产环境必须关闭 DEBUG")
         return self
 
 
@@ -138,7 +133,7 @@ class SecuritySettingsUpdate(BaseModel):
     password_require_digits: bool = Field(default=True, description="是否要求数字")
     password_require_special: bool = Field(default=True, description="是否要求特殊字符")
     rate_limit_enabled: bool = Field(default=True, description="是否启用请求限流")
-    rate_limit_max_requests: int = Field(default=60, ge=1, le=100000, description="时间窗口内最大请求数")
+    rate_limit_max_requests: int = Field(default=1000, ge=1, le=100000, description="时间窗口内最大请求数")
     rate_limit_window_seconds: int = Field(default=60, ge=1, le=86400, description="时间窗口秒数")
     ip_whitelist: str = Field(default="", description="IP 白名单，支持逗号或换行分隔")
 
@@ -168,13 +163,11 @@ class SecuritySettingsDetail(SecuritySettingsUpdate):
 
 
 class LoggingSettingsUpdate(BaseModel):
-    logs_root: str = Field(default="app/logs", description="日志目录")
     log_retention_days: int = Field(default=7, ge=1, le=3650, description="日志保留天数")
     log_rotation: str = Field(default="1 day", description="日志轮转周期")
     log_max_file_size: str = Field(default="10 MB", description="单个日志文件最大大小")
-    log_enable_access_log: bool = Field(default=True, description="是否启用访问日志")
 
-    @field_validator("logs_root", "log_rotation", "log_max_file_size", mode="before")
+    @field_validator("log_rotation", "log_max_file_size", mode="before")
     @classmethod
     def normalize_text(cls, value: object) -> str:
         if value is None:
@@ -183,8 +176,6 @@ class LoggingSettingsUpdate(BaseModel):
 
     @model_validator(mode="after")
     def validate_logging_settings(self) -> "LoggingSettingsUpdate":
-        if not self.logs_root:
-            self.logs_root = "app/logs"
         if not self.log_rotation:
             self.log_rotation = "1 day"
         if not self.log_max_file_size:
@@ -193,4 +184,4 @@ class LoggingSettingsUpdate(BaseModel):
 
 
 class LoggingSettingsDetail(LoggingSettingsUpdate):
-    access_log_requires_restart: bool = Field(default=True, description="访问日志开关变更是否需要重启")
+    pass

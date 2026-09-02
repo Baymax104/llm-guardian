@@ -5,8 +5,6 @@ from typing import Dict, List, Union, Tuple, Optional
 
 import bcrypt
 
-from app.settings.config import settings
-
 
 BCRYPT_MAX_PASSWORD_BYTES = 72
 BOOTSTRAP_ADMIN_PASSWORD_LENGTH = 12
@@ -14,13 +12,24 @@ BOOTSTRAP_ADMIN_PASSWORD_SYMBOLS = "!@#$%^&*()-_=+[]{};:,.?/"
 BOOTSTRAP_ADMIN_PASSWORD_CHARACTERS = string.digits + BOOTSTRAP_ADMIN_PASSWORD_SYMBOLS
 
 
+def _security_settings():
+    """Return the runtime security settings from the DI container.
+
+    Imported lazily to break the container -> services -> password cycle.
+    """
+    from app.core.container import container
+
+    return container.runtime_config().security
+
+
 def get_password_policy() -> Dict[str, Union[int, bool]]:
+    security = _security_settings()
     return {
-        "password_min_length": settings.PASSWORD_MIN_LENGTH,
-        "password_require_uppercase": settings.PASSWORD_REQUIRE_UPPERCASE,
-        "password_require_lowercase": settings.PASSWORD_REQUIRE_LOWERCASE,
-        "password_require_digits": settings.PASSWORD_REQUIRE_DIGITS,
-        "password_require_special": settings.PASSWORD_REQUIRE_SPECIAL,
+        "password_min_length": security.password_min_length,
+        "password_require_uppercase": security.password_require_uppercase,
+        "password_require_lowercase": security.password_require_lowercase,
+        "password_require_digits": security.password_require_digits,
+        "password_require_special": security.password_require_special,
     }
 
 
@@ -75,31 +84,32 @@ def generate_password(length: Optional[int] = None) -> str:
     :param length: Password length.
     :return: Random password.
     """
-    min_length = settings.PASSWORD_MIN_LENGTH
+    security = _security_settings()
+    min_length = security.password_min_length
     actual_length = length if length and length >= min_length else min_length
 
     # Determine the character set from the configured policy.
     characters = string.ascii_lowercase  # Base character set (lowercase letters).
 
     # Add character classes required by the current policy.
-    if settings.PASSWORD_REQUIRE_UPPERCASE:
+    if security.password_require_uppercase:
         characters += string.ascii_uppercase
-    if settings.PASSWORD_REQUIRE_DIGITS:
+    if security.password_require_digits:
         characters += string.digits
-    if settings.PASSWORD_REQUIRE_SPECIAL:
+    if security.password_require_special:
         characters += '!@#$%^&*(),.?":{}|<>'
 
     # Ensure the password includes each required character class.
     password_chars = []
 
     # Add at least one character from each required class first.
-    if settings.PASSWORD_REQUIRE_LOWERCASE:
+    if security.password_require_lowercase:
         password_chars.append(secrets.choice(string.ascii_lowercase))
-    if settings.PASSWORD_REQUIRE_UPPERCASE:
+    if security.password_require_uppercase:
         password_chars.append(secrets.choice(string.ascii_uppercase))
-    if settings.PASSWORD_REQUIRE_DIGITS:
+    if security.password_require_digits:
         password_chars.append(secrets.choice(string.digits))
-    if settings.PASSWORD_REQUIRE_SPECIAL:
+    if security.password_require_special:
         password_chars.append(secrets.choice('!@#$%^&*(),.?":{}|<>'))
 
     # Fill the remaining length with random characters.
@@ -140,9 +150,11 @@ def validate_password_strength(password: str) -> Tuple[bool, str]:
     :param password: Password to validate.
     :return: (whether validation passed, failure reason)
     """
+    security = _security_settings()
+
     # Check the length.
-    if len(password) < settings.PASSWORD_MIN_LENGTH:
-        return False, f"密码长度不能少于{settings.PASSWORD_MIN_LENGTH}个字符"
+    if len(password) < security.password_min_length:
+        return False, f"密码长度不能少于{security.password_min_length}个字符"
 
     # Check the bcrypt byte-length limit.
     is_valid, message = validate_bcrypt_password_length(password)
@@ -150,19 +162,19 @@ def validate_password_strength(password: str) -> Tuple[bool, str]:
         return False, message
 
     # Check uppercase letters.
-    if settings.PASSWORD_REQUIRE_UPPERCASE and not re.search(r"[A-Z]", password):
+    if security.password_require_uppercase and not re.search(r"[A-Z]", password):
         return False, "密码必须包含至少一个大写字母"
 
     # Check lowercase letters.
-    if settings.PASSWORD_REQUIRE_LOWERCASE and not re.search(r"[a-z]", password):
+    if security.password_require_lowercase and not re.search(r"[a-z]", password):
         return False, "密码必须包含至少一个小写字母"
 
     # Check digits.
-    if settings.PASSWORD_REQUIRE_DIGITS and not re.search(r"\d", password):
+    if security.password_require_digits and not re.search(r"\d", password):
         return False, "密码必须包含至少一个数字"
 
     # Check special characters.
-    if settings.PASSWORD_REQUIRE_SPECIAL and not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
+    if security.password_require_special and not re.search(r'[!@#$%^&*(),.?":{}|<>]', password):
         return False, "密码必须包含至少一个特殊字符"
 
     return True, ""
@@ -182,8 +194,9 @@ def get_password_strength_score(password: str) -> Dict[str, Union[int, List[str]
     score += length_score
 
     # Add a suggestion when the password is too short.
-    if len(password) < settings.PASSWORD_MIN_LENGTH:
-        suggestions.append(f"密码长度至少应为{settings.PASSWORD_MIN_LENGTH}个字符")
+    min_length = _security_settings().password_min_length
+    if len(password) < min_length:
+        suggestions.append(f"密码长度至少应为{min_length}个字符")
 
     # Character-class diversity score, 15 points per class and 60 points max.
     if re.search(r"[a-z]", password):

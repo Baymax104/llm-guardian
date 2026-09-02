@@ -2,7 +2,7 @@ import secrets
 from pathlib import Path
 from typing import List, Optional
 
-from pydantic import Field, PrivateAttr, computed_field, field_validator, model_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,30 +27,23 @@ def ensure_path(path: str, create_parent: bool = True) -> Path:
 
 
 class Settings(BaseSettings):
-    """Application settings."""
+    """Static startup settings (loaded from .env only, read-only at runtime).
+
+    Hot-reloadable runtime settings live in the ``system_setting`` table and
+    are exposed in-process through ``RuntimeConfig`` (see
+    ``app/schemas/runtime_config.py``); they are intentionally NOT loaded
+    from environment variables.
+    """
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", case_sensitive=True, extra="ignore")
 
     # Core application settings.
     APP_ENV: str = Field(default="dev", description="应用环境（dev/prod）")
     VERSION: str = Field(default="0.1.0", description="应用版本")
-    APP_TITLE: str = Field(default="React FastAPI Admin", description="应用标题")
-    PROJECT_NAME: str = Field(default="React FastAPI Admin", description="项目名称")
-    APP_DESCRIPTION: str = Field(default="React FastAPI Admin Description", description="应用描述")
     DEBUG: bool = Field(default=False, description="调试模式")
-    NOTIFICATION_POSITION: str = Field(default="top-right", description="前端通知显示位置")
-    NOTIFICATION_DURATION: int = Field(default=4000, description="前端通知显示时长（毫秒）")
-    NOTIFICATION_VISIBLE_TOASTS: int = Field(default=3, description="前端同时显示通知数量")
     HOST: str = Field(default="0.0.0.0", description="服务监听地址")
     PORT: int = Field(default=9999, description="服务监听端口")
     SERVER_RELOAD: Optional[bool] = Field(default=None, description="是否启用服务热重载")
-
-    # Runtime-managed UI settings. These are intentionally not loaded from environment variables.
-    _login_page_image_url: str = PrivateAttr(default="")
-    _login_page_image_mode: str = PrivateAttr(default="contain")
-    _login_page_image_zoom: float = PrivateAttr(default=1.0)
-    _login_page_image_position_x: float = PrivateAttr(default=50.0)
-    _login_page_image_position_y: float = PrivateAttr(default=50.0)
 
     # CORS settings.
     CORS_ORIGINS: List[str] = Field(default=["*"], description="CORS 允许的来源")
@@ -61,12 +54,7 @@ class Settings(BaseSettings):
     # Path settings.
     BASE_DIR: Path = Field(default_factory=get_root_path, description="项目根目录")
     LOGS_ROOT: str = Field(default="app/logs", description="日志目录")
-
-    # Logging settings.
-    LOG_RETENTION_DAYS: int = Field(default=7, description="日志保留天数")
-    LOG_ROTATION: str = Field(default="1 day", description="日志轮转周期")
-    LOG_MAX_FILE_SIZE: str = Field(default="10 MB", description="单个日志文件最大大小")
-    LOG_ENABLE_ACCESS_LOG: bool = Field(default=True, description="是否启用访问日志")
+    LOG_ENABLE_ACCESS_LOG: bool = Field(default=True, description="是否启用访问日志（装配期生效）")
 
     # Security settings.
     SECRET_KEY: str = Field(default="", description="应用密钥")
@@ -77,22 +65,9 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_COOKIE_SECURE: Optional[bool] = Field(default=None, description="刷新令牌 Cookie 是否仅限 HTTPS")
     REFRESH_TOKEN_COOKIE_SAMESITE: str = Field(default="lax", description="刷新令牌 Cookie SameSite 策略")
 
-    # IP allowlist settings.
-    IP_WHITELIST: str = Field(default="", description="IP 白名单字符串")
+    # Trusted-proxy settings (static; used to resolve the real client IP).
     TRUST_PROXY_HEADERS: bool = Field(default=False, description="是否信任代理请求头中的客户端 IP")
     TRUSTED_PROXY_IPS: str = Field(default="", description="可信代理 IP 列表，逗号分隔")
-
-    # Rate-limit settings.
-    RATE_LIMIT_ENABLED: bool = Field(default=True, description="是否启用请求频率限制")
-    RATE_LIMIT_MAX_REQUESTS: int = Field(default=60, description="时间窗口内最大请求数")
-    RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, description="时间窗口大小（秒）")
-
-    # Password policy settings.
-    PASSWORD_MIN_LENGTH: int = Field(default=8, description="密码最小长度")
-    PASSWORD_REQUIRE_UPPERCASE: bool = Field(default=True, description="是否要求包含大写字母")
-    PASSWORD_REQUIRE_LOWERCASE: bool = Field(default=True, description="是否要求包含小写字母")
-    PASSWORD_REQUIRE_DIGITS: bool = Field(default=True, description="是否要求包含数字")
-    PASSWORD_REQUIRE_SPECIAL: bool = Field(default=True, description="是否要求包含特殊字符")
 
     # Initial administrator settings.
     INITIAL_ADMIN_USERNAME: str = Field(default="admin", description="初始管理员用户名")
@@ -110,14 +85,6 @@ class Settings(BaseSettings):
     DB_USERNAME: str = Field(default="root", description="数据库用户名")
     DB_PASSWORD: str = Field(default="", description="数据库密码")
     DB_DATABASE: str = Field(default="fastapi_admin", description="数据库名称")
-
-    # Redis 配置
-    REDIS_ENABLED: bool = Field(default=False, description="是否启用 Redis")
-    REDIS_HOST: str = Field(default="127.0.0.1", description="Redis 主机")
-    REDIS_PORT: int = Field(default=63790, description="Redis 端口")
-    REDIS_DB: int = Field(default=5, description="Redis 数据库索引")
-    REDIS_PASSWORD: str = Field(default="123456", description="Redis 密码")
-    REDIS_PREFIX: str = Field(default="react-fastapi:", description="Redis 前缀")
 
     # Date and time formatting.
     DATETIME_FORMAT: str = Field(default="%Y-%m-%d %H:%M:%S", description="日期时间格式")
@@ -193,14 +160,6 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
-    def ip_whitelist(self) -> List[str]:
-        """Return the IP allowlist."""
-        if not self.IP_WHITELIST:
-            return []
-        return [ip.strip() for ip in self.IP_WHITELIST.split(",") if ip.strip()]
-
-    @computed_field
-    @property
     def trusted_proxy_ips(self) -> List[str]:
         """Return the trusted proxy IP list."""
         if not self.TRUSTED_PROXY_IPS:
@@ -234,57 +193,6 @@ class Settings(BaseSettings):
         if self.REFRESH_TOKEN_COOKIE_SECURE is not None:
             return self.REFRESH_TOKEN_COOKIE_SECURE
         return self.is_production
-
-    @property
-    def LOGIN_PAGE_IMAGE_URL(self) -> str:
-        """Return the runtime login-page image URL."""
-        return self._login_page_image_url
-
-    @LOGIN_PAGE_IMAGE_URL.setter
-    def LOGIN_PAGE_IMAGE_URL(self, value: object) -> None:
-        self._login_page_image_url = "" if value is None else str(value).strip()
-
-    @property
-    def LOGIN_PAGE_IMAGE_MODE(self) -> str:
-        """Return the runtime login-page image mode."""
-        return self._login_page_image_mode
-
-    @LOGIN_PAGE_IMAGE_MODE.setter
-    def LOGIN_PAGE_IMAGE_MODE(self, value: object) -> None:
-        if value is None:
-            normalized = ""
-        elif hasattr(value, "value"):
-            normalized = str(value.value).strip()
-        else:
-            normalized = str(value).strip()
-        self._login_page_image_mode = normalized or "contain"
-
-    @property
-    def LOGIN_PAGE_IMAGE_ZOOM(self) -> float:
-        """Return the runtime login-page image zoom."""
-        return self._login_page_image_zoom
-
-    @LOGIN_PAGE_IMAGE_ZOOM.setter
-    def LOGIN_PAGE_IMAGE_ZOOM(self, value: object) -> None:
-        self._login_page_image_zoom = 1.0 if value is None else float(value)
-
-    @property
-    def LOGIN_PAGE_IMAGE_POSITION_X(self) -> float:
-        """Return the runtime login-page image horizontal position."""
-        return self._login_page_image_position_x
-
-    @LOGIN_PAGE_IMAGE_POSITION_X.setter
-    def LOGIN_PAGE_IMAGE_POSITION_X(self, value: object) -> None:
-        self._login_page_image_position_x = 50.0 if value is None else float(value)
-
-    @property
-    def LOGIN_PAGE_IMAGE_POSITION_Y(self) -> float:
-        """Return the runtime login-page image vertical position."""
-        return self._login_page_image_position_y
-
-    @LOGIN_PAGE_IMAGE_POSITION_Y.setter
-    def LOGIN_PAGE_IMAGE_POSITION_Y(self, value: object) -> None:
-        self._login_page_image_position_y = 50.0 if value is None else float(value)
 
     @computed_field
     @property
@@ -371,8 +279,6 @@ def print_startup_info():
     print(f"📂 Project root path: {settings.BASE_DIR}")
     print(f"📋 Log path: {settings.logs_path}")
     print(f"💾 Static storage root path: {settings.storage_root_path}")
-    if settings.ip_whitelist:
-        print(f"🛡️  IP allowlist: {settings.ip_whitelist}")
     print("=" * 50)
 
 

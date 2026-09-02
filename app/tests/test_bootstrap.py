@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import app.core.bootstrap as bootstrap
+from app.core.container import container
+from app.schemas.runtime_config import LoggingRuntimeSettings, SecurityRuntimeSettings
 from app.utils.password import (
     BOOTSTRAP_ADMIN_PASSWORD_CHARACTERS,
     BOOTSTRAP_ADMIN_PASSWORD_LENGTH,
@@ -111,6 +113,52 @@ class BootstrapDatabaseTestCase(unittest.IsolatedAsyncioTestCase):
 
             command.init.assert_awaited_once()
             command.close.assert_awaited_once()
+
+
+class EnsureDefaultsTestCase(unittest.IsolatedAsyncioTestCase):
+    """运行时配置播种：幂等，仅缺失时写入，绝不覆盖已有记录。"""
+
+    async def test_ensure_defaults_seeds_missing_keys_only(self) -> None:
+        service = container.system_setting_service()
+
+        async def fake_get_by_key(key: str):
+            # application_config 已存在，其余 3 个 key 缺失
+            return SimpleNamespace(key=key) if key == "application_config" else None
+
+        with (
+            patch.object(service.system_setting_repository, "get_by_key", new=AsyncMock(side_effect=fake_get_by_key)),
+            patch.object(service.system_setting_repository, "set_value", new=AsyncMock()) as set_value_mock,
+        ):
+            await service.ensure_defaults()
+
+        seeded_keys = [call.kwargs["key"] for call in set_value_mock.await_args_list]
+        self.assertEqual(
+            seeded_keys,
+            ["logging_config", "security_config", "storage_config"],
+        )
+        # 已存在的 application_config 不被覆盖
+        self.assertNotIn("application_config", seeded_keys)
+
+        security_call = next(c for c in set_value_mock.await_args_list if c.kwargs["key"] == "security_config")
+        self.assertEqual(security_call.kwargs["value"], SecurityRuntimeSettings().model_dump())
+
+        logging_call = next(c for c in set_value_mock.await_args_list if c.kwargs["key"] == "logging_config")
+        self.assertEqual(logging_call.kwargs["value"], LoggingRuntimeSettings().model_dump())
+
+    async def test_ensure_defaults_skips_all_when_every_key_exists(self) -> None:
+        service = container.system_setting_service()
+
+        with (
+            patch.object(
+                service.system_setting_repository,
+                "get_by_key",
+                new=AsyncMock(return_value=SimpleNamespace(key="exists")),
+            ),
+            patch.object(service.system_setting_repository, "set_value", new=AsyncMock()) as set_value_mock,
+        ):
+            await service.ensure_defaults()
+
+        set_value_mock.assert_not_awaited()
 
 
 if __name__ == "__main__":

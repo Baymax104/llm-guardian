@@ -144,7 +144,6 @@ def test_update_application_settings_multipart_uploads_login_image():
             ("app_title", "My Admin"),
             ("project_name", "My Admin"),
             ("app_description", "Desc"),
-            ("debug", "false"),
             ("login_page_image_url", ""),
             ("login_page_image_mode", "contain"),
             ("login_page_image_zoom", "1"),
@@ -186,7 +185,7 @@ def test_update_application_settings_multipart_uploads_login_image():
     payload = update_mock.await_args.args[0]
     assert payload.login_page_image_url == "/static/image/login.png"
     assert payload.app_title == "My Admin"
-    assert payload.debug is False
+    assert "debug" not in type(payload).model_fields
 
 
 def test_update_application_settings_multipart_remove_clears_login_image():
@@ -195,7 +194,6 @@ def test_update_application_settings_multipart_remove_clears_login_image():
             ("app_title", "My Admin"),
             ("project_name", "My Admin"),
             ("app_description", "Desc"),
-            ("debug", "false"),
             ("login_page_image_url", "/static/image/old.png"),
             ("login_page_image_mode", "contain"),
             ("login_page_image_zoom", "1"),

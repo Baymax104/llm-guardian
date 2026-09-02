@@ -5,8 +5,8 @@ from fastapi import APIRouter, Cookie, Depends, File, Request, Response, UploadF
 from pydantic import ValidationError as PydanticValidationError
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
-from app.core.container import Container
-from app.core.dependency import AuthControl, CurrentUser
+from app.core.container import Container, container
+from app.core.dependency import CurrentUser, auth_control
 from app.core.exceptions import AuthenticationError, ValidationError
 from app.schemas.base import Success
 from app.schemas.login import CredentialsSchema
@@ -50,8 +50,8 @@ async def login_access_token(
     response: Response,
     auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
 ):
-    client_ip = AuthControl.get_client_ip(request)
-    await AuthControl.enforce_rate_limit(f"login:{client_ip}:{credentials.username}")
+    client_ip = auth_control.get_client_ip(request)
+    await auth_control.enforce_rate_limit(f"login:{client_ip}:{credentials.username}")
     payload = await auth_service.login(credentials)
     set_refresh_token_cookie(response, payload["refresh_token"])
     return Success(data=build_public_token_payload(payload))
@@ -65,8 +65,8 @@ async def refresh_token(
     auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
     refresh_token_cookie: str | None = Cookie(default=None, alias=settings.REFRESH_TOKEN_COOKIE_NAME),
 ):
-    client_ip = AuthControl.get_client_ip(raw_request)
-    await AuthControl.enforce_rate_limit(f"refresh:{client_ip}")
+    client_ip = auth_control.get_client_ip(raw_request)
+    await auth_control.enforce_rate_limit(f"refresh:{client_ip}")
     if not refresh_token_cookie:
         raise AuthenticationError("缺少刷新令牌")
 
@@ -77,21 +77,7 @@ async def refresh_token(
 
 @router.get("/app_meta", summary="查看应用元信息", openapi_extra={"skip_api_catalog": True})
 async def get_app_meta():
-    return Success(
-        data={
-            "app_title": settings.APP_TITLE,
-            "project_name": settings.PROJECT_NAME,
-            "app_description": settings.APP_DESCRIPTION,
-            "login_page_image_url": settings.LOGIN_PAGE_IMAGE_URL,
-            "login_page_image_mode": settings.LOGIN_PAGE_IMAGE_MODE,
-            "login_page_image_zoom": settings.LOGIN_PAGE_IMAGE_ZOOM,
-            "login_page_image_position_x": settings.LOGIN_PAGE_IMAGE_POSITION_X,
-            "login_page_image_position_y": settings.LOGIN_PAGE_IMAGE_POSITION_Y,
-            "notification_position": settings.NOTIFICATION_POSITION,
-            "notification_duration": settings.NOTIFICATION_DURATION,
-            "notification_visible_toasts": settings.NOTIFICATION_VISIBLE_TOASTS,
-        }
-    )
+    return Success(data=container.runtime_config().application.model_dump())
 
 
 @router.get("/userinfo", summary="查看用户信息")

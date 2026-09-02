@@ -19,7 +19,7 @@ from app.core.db_runtime import DatabaseRuntime
 from app.core.init_app import make_middlewares, register_exceptions, register_routers
 from app.repositories.api_repository import ApiRepository
 from app.settings import settings
-from app.utils.log_control import init_logging, logger
+from app.utils.log_control import init_logging, log_manager, logger
 
 
 mimetypes.add_type("image/webp", ".webp")
@@ -54,8 +54,12 @@ async def lifespan(app: FastAPI):
     try:
         await app.state.db_runtime.initialize()
         async with app.state.db_runtime.activate():
-            await container.system_setting_service().initialize_runtime_settings(app=app)
-            logger.info("Runtime settings initialized")
+            system_setting_service = container.system_setting_service()
+            logging_changed = await system_setting_service.load_runtime_config()
+            if logging_changed:
+                log_manager.setup_logger(system_setting_service.runtime_config.logging, force=True)
+            system_setting_service.apply_app_metadata(app)
+            logger.info("Runtime configuration loaded from database")
         logger.info("Application startup completed")
     except Exception as exc:
         logger.error(f"Application startup failed: {exc}")
@@ -79,9 +83,12 @@ def create_app() -> FastAPI:
     frontend_dist_path = get_frontend_dist_path()
     frontend_index_path = frontend_dist_path / "index.html"
 
+    # FastAPI metadata starts from factory defaults; the lifespan overwrites
+    # it with DB-loaded runtime values via apply_app_metadata.
+    default_application = container.runtime_config().application
     app = FastAPI(
-        title=settings.APP_TITLE,
-        description=settings.APP_DESCRIPTION,
+        title=default_application.app_title,
+        description=default_application.app_description,
         version=settings.VERSION,
         openapi_url="/openapi.json",
         swagger_ui_parameters={"persistAuthorization": True},
@@ -102,7 +109,7 @@ def create_app() -> FastAPI:
     async def health():
         return {
             "status": "ok",
-            "app": settings.PROJECT_NAME,
+            "app": container.runtime_config().application.project_name,
             "version": settings.VERSION,
             "environment": settings.APP_ENV,
         }

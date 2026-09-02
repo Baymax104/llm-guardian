@@ -57,16 +57,6 @@ class SettingsEnvParsingTestCase(unittest.TestCase):
 
         self.assertGreaterEqual(len(settings.SECRET_KEY), 32)
 
-    def test_ip_whitelist_reads_direct_env_name(self) -> None:
-        settings = self.load_settings(
-            """
-            APP_ENV=dev
-            IP_WHITELIST=192.168.1.100,10.0.0.1
-            """
-        )
-
-        self.assertEqual(settings.ip_whitelist, ["192.168.1.100", "10.0.0.1"])
-
     def test_long_form_app_env_is_rejected(self) -> None:
         with self.assertRaisesRegex(ValueError, "APP_ENV 仅支持 dev 或 prod"):
             self.load_settings(
@@ -87,11 +77,12 @@ class SettingsEnvParsingTestCase(unittest.TestCase):
             """
         )
 
-        self.assertEqual(settings.LOGIN_PAGE_IMAGE_URL, "")
-        self.assertEqual(settings.LOGIN_PAGE_IMAGE_MODE, "contain")
-        self.assertEqual(settings.LOGIN_PAGE_IMAGE_ZOOM, 1.0)
-        self.assertEqual(settings.LOGIN_PAGE_IMAGE_POSITION_X, 50.0)
-        self.assertEqual(settings.LOGIN_PAGE_IMAGE_POSITION_Y, 50.0)
+        # 运行时配置不驻留 Settings：env 值不产生任何字段（extra=ignore）
+        self.assertFalse(hasattr(settings, "LOGIN_PAGE_IMAGE_URL"))
+        self.assertFalse(hasattr(settings, "LOGIN_PAGE_IMAGE_MODE"))
+        self.assertFalse(hasattr(settings, "LOGIN_PAGE_IMAGE_ZOOM"))
+        self.assertFalse(hasattr(settings, "LOGIN_PAGE_IMAGE_POSITION_X"))
+        self.assertFalse(hasattr(settings, "LOGIN_PAGE_IMAGE_POSITION_Y"))
 
     def test_jwt_audience_and_issuer_env_values_are_ignored(self) -> None:
         settings = self.load_settings(

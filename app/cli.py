@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from granian import Granian
 
 from app.core.bootstrap import bootstrap_database, refresh_api_metadata, seed_base_data, sync_default_role_permissions
+from app.core.container import container
 from app.core.db_runtime import DatabaseRuntime
 from app.settings import settings
 from app.settings.reload_config import RELOAD_CONFIG
@@ -77,12 +78,14 @@ def build_parser() -> argparse.ArgumentParser:
 async def seed_application_data() -> None:
     await seed_base_data()
     await sync_default_role_permissions()
+    await container.system_setting_service().ensure_defaults()
 
 
 async def bootstrap_application_data() -> None:
     await seed_base_data()
     await refresh_api_metadata()
     await sync_default_role_permissions()
+    await container.system_setting_service().ensure_defaults()
 
 
 async def execute_async_command(args: argparse.Namespace) -> int:

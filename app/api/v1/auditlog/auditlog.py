@@ -13,7 +13,7 @@ from tortoise.expressions import Q
 from app.models.admin import AuditLog
 from app.schemas import Success
 from app.schemas.apis import *
-from app.core.dependency import AuthControl
+from app.core.dependency import auth_control
 
 router = APIRouter()
 
@@ -157,7 +157,7 @@ async def get_audit_log_detail(log_id: int = FastAPIPath(..., description="日�
 
 @router.delete("/delete/{log_id}", summary="删除操作日志")
 async def delete_audit_log(
-    log_id: int = FastAPIPath(..., description="日志ID"), current_user=Depends(AuthControl.is_authed)
+    log_id: int = FastAPIPath(..., description="日志ID"), current_user=Depends(auth_control.is_authed)
 ):
     """
     Soft-delete the specified audit log.
@@ -178,7 +178,7 @@ async def delete_audit_log(
 
 @router.delete("/batch_delete", summary="批量删除操作日志")
 async def batch_delete_audit_logs(
-    log_ids: List[int] = Body(..., description="日志ID列表"), current_user=Depends(AuthControl.is_authed)
+    log_ids: List[int] = Body(..., description="日志ID列表"), current_user=Depends(auth_control.is_authed)
 ):
     """
     Soft-delete the specified audit logs in batch.
@@ -199,7 +199,7 @@ async def batch_delete_audit_logs(
 @router.delete("/clear", summary="清空操作日志")
 async def clear_audit_logs(
     days: Optional[int] = Query(None, description="清除多少天前的日志，不提供则清除所有"),
-    current_user=Depends(AuthControl.is_authed),
+    current_user=Depends(auth_control.is_authed),
 ):
     """
     Soft-delete all audit logs or only logs older than the specified number of days.
@@ -305,7 +305,7 @@ async def export_audit_logs(
     log_level: str = Body("", description="日志级别"),
     start_time: Optional[datetime] = Body(None, description="开始时间"),
     end_time: Optional[datetime] = Body(None, description="结束时间"),
-    current_user=Depends(AuthControl.is_authed),
+    current_user=Depends(auth_control.is_authed),
 ):
     """
     Export audit logs to a CSV file.
@@ -337,7 +337,7 @@ async def export_audit_logs(
 
 @router.get("/download/{filename}", summary="下载导出的日志文件")
 async def download_export_file(
-    filename: str = FastAPIPath(..., description="导出文件名"), current_user=Depends(AuthControl.is_authed)
+    filename: str = FastAPIPath(..., description="导出文件名"), current_user=Depends(auth_control.is_authed)
 ):
     """
     Download a previously exported audit-log file.
@@ -355,7 +355,7 @@ async def download_export_file(
 
 @router.get("/statistics", summary="获取操作日志统计信息")
 async def get_audit_log_statistics(
-    days: int = Query(7, description="统计最近几天的数据", ge=1, le=30), current_user=Depends(AuthControl.is_authed)
+    days: int = Query(7, description="统计最近几天的数据", ge=1, le=30), current_user=Depends(auth_control.is_authed)
 ):
     """
     Return audit-log statistics for the most recent N days.
