@@ -8,12 +8,14 @@ from fastapi import FastAPI
 from fastapi.responses import Response
 from starlette.requests import Request
 
+from app.core.container import container
 from app.core.dependency import AuthControl, PermissionControl
 from app.core.exceptions import AuthenticationError, AuthorizationError
 from app.core.middlewares import HttpAuditLogMiddleware
 from app.settings import settings
-from app.services.auth_service import auth_service
 from app.utils.jwt_utils import JWT_TOKEN_AUDIENCE, JWT_TOKEN_ISSUER, create_access_token, create_refresh_token
+
+auth_service = container.auth_service()
 
 
 class DummyUser:
@@ -73,7 +75,7 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
             refresh_token_jti=user.refresh_token_jti,
         )
 
-        with patch("app.services.auth_service.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(auth_service.user_repository, "get", new=AsyncMock(return_value=user)):
             tokens = await auth_service.refresh_access_token(refresh_token)
 
         self.assertIn("access_token", tokens)
@@ -87,7 +89,7 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
             refresh_token_jti=user.refresh_token_jti,
         )
 
-        with patch("app.services.auth_service.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(auth_service.user_repository, "get", new=AsyncMock(return_value=user)):
             with self.assertRaisesRegex(AuthenticationError, "登录状态已失效"):
                 await auth_service.refresh_access_token(stale_refresh_token)
 
@@ -99,7 +101,7 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
             refresh_token_jti=user.refresh_token_jti,
         )
 
-        with patch("app.services.auth_service.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(auth_service.user_repository, "get", new=AsyncMock(return_value=user)):
             refreshed_tokens = await auth_service.refresh_access_token(stale_refresh_token)
 
             self.assertNotEqual(user.refresh_token_jti, "refresh-jti-3")
@@ -111,8 +113,9 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_get_current_user_menu_for_normal_user_excludes_admin_pages(self) -> None:
         user = DummyUser(is_superuser=False)
 
-        with patch(
-            "app.services.auth_service.role_repository.list_permissions_for_user",
+        with patch.object(
+            auth_service.role_repository,
+            "list_permissions_for_user",
             new=AsyncMock(return_value={"menu_paths": ["/dashboard"], "api_ids": []}),
         ):
             menu = await auth_service.get_current_user_menu(user)
@@ -131,12 +134,14 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
         user = DummyUser(is_superuser=False)
 
         with (
-            patch(
-                "app.services.auth_service.role_repository.list_permissions_for_user",
+            patch.object(
+                auth_service.role_repository,
+                "list_permissions_for_user",
                 new=AsyncMock(return_value={"menu_paths": ["/dashboard"], "api_ids": [1, 2]}),
             ),
-            patch(
-                "app.services.auth_service.api_repository.list_permission_keys_by_ids",
+            patch.object(
+                auth_service.api_repository,
+                "list_permission_keys_by_ids",
                 new=AsyncMock(return_value=["get/api/v1/user/list", "post/api/v1/role/create"]),
             ),
         ):

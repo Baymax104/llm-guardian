@@ -137,6 +137,3 @@ class ApiRepository(BaseRepository[Api, ApiCreate, ApiUpdate]):
             )
 
         return definitions
-
-
-api_repository = ApiRepository()

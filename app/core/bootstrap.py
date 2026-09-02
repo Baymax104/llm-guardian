@@ -8,11 +8,16 @@ from aerich import Command
 from tortoise import Tortoise
 
 from app.api.catalog import build_api_catalog_route_definitions
+from app.core.container import container
 from app.core.navigation import get_default_role_menu_paths
-from app.repositories import role_repository, user_repository
 from app.models.admin import Api, Role, User
-from app.services.api_admin_service import api_admin_service
 from app.settings import settings
+
+# Instances resolved from the DI container; kept as module-level attributes so
+# existing call sites and patch targets remain stable.
+role_repository = container.role_repository()
+user_repository = container.user_repository()
+api_admin_service = container.api_admin_service()
 from app.utils.log_control import logger
 from app.utils.password import generate_bootstrap_admin_password, get_password_hash, validate_password_strength
 

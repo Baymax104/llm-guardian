@@ -73,6 +73,3 @@ class RoleRepository(BaseRepository[Role, RoleCreate, RoleUpdate]):
             "menu_paths": sorted(menu_paths),
             "api_ids": sorted(api_ids),
         }
-
-
-role_repository = RoleRepository()

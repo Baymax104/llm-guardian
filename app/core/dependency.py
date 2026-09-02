@@ -6,10 +6,16 @@ from fastapi import Depends, Query, Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from tortoise.expressions import F
 
+from app.core.container import container
 from app.core.exceptions import AuthenticationError, AuthorizationError, RateLimitError
 from app.models import RateLimitBucket, User
-from app.repositories import api_repository, role_repository, user_repository
 from app.settings import settings
+
+# Instances resolved from the DI container; kept as module-level attributes so
+# existing call sites and patch targets remain stable.
+user_repository = container.user_repository()
+role_repository = container.role_repository()
+api_repository = container.api_repository()
 from app.utils.jwt_utils import decode_token
 
 

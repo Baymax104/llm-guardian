@@ -8,7 +8,9 @@ from app.core.exceptions import AuthenticationError, ValidationError
 from app.core.navigation import get_system_menu_tree
 from app.core.overview import get_platform_overview
 from app.models.admin import User
-from app.repositories import api_repository, role_repository, user_repository
+from app.repositories.api_repository import ApiRepository
+from app.repositories.role_repository import RoleRepository
+from app.repositories.user_repository import UserRepository
 from app.schemas.login import CredentialsSchema, JWTOut
 from app.schemas.users import ProfileUpdate, UpdatePassword
 from app.utils.jwt_utils import create_access_token, create_refresh_token, decode_token
@@ -18,6 +20,16 @@ USER_RESPONSE_EXCLUDED_FIELDS = ["password", "session_version", "refresh_token_j
 
 
 class AuthService:
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        role_repository: RoleRepository,
+        api_repository: ApiRepository,
+    ) -> None:
+        self.user_repository = user_repository
+        self.role_repository = role_repository
+        self.api_repository = api_repository
+
     async def build_token_pair(self, user: User) -> dict:
         refresh_token_jti = secrets.token_hex(16)
         user.refresh_token_jti = refresh_token_jti
@@ -39,14 +51,14 @@ class AuthService:
         ).model_dump()
 
     async def login(self, credentials: CredentialsSchema) -> dict:
-        user = await user_repository.get_by_username(credentials.username)
+        user = await self.user_repository.get_by_username(credentials.username)
         if not user or not verify_password(credentials.password, user.password):
             raise ValidationError("用户名或密码错误")
 
         if not user.is_active:
             raise ValidationError("用户已被禁用")
 
-        await user_repository.update_last_login(user.id)
+        await self.user_repository.update_last_login(user.id)
         return await self.build_token_pair(user)
 
     async def refresh_access_token(self, refresh_token: str) -> dict:
@@ -80,7 +92,7 @@ class AuthService:
         if not user_id:
             raise AuthenticationError("用户ID不存在")
 
-        user = await user_repository.get(user_id)
+        user = await self.user_repository.get(user_id)
         if not user:
             raise AuthenticationError("用户不存在")
 
@@ -93,7 +105,7 @@ class AuthService:
         if current_user.is_superuser:
             return get_system_menu_tree(is_superuser=True)
 
-        permission_bundle = await role_repository.list_permissions_for_user(current_user.id)
+        permission_bundle = await self.role_repository.list_permissions_for_user(current_user.id)
         allowed_menu_paths = set(permission_bundle["menu_paths"] or ["/dashboard"])
         return get_system_menu_tree(
             is_superuser=False,
@@ -102,10 +114,10 @@ class AuthService:
 
     async def get_current_user_api_permissions(self, current_user: User) -> list[str]:
         if not current_user.is_superuser:
-            permission_bundle = await role_repository.list_permissions_for_user(current_user.id)
-            return await api_repository.list_permission_keys_by_ids(permission_bundle["api_ids"])
+            permission_bundle = await self.role_repository.list_permissions_for_user(current_user.id)
+            return await self.api_repository.list_permission_keys_by_ids(permission_bundle["api_ids"])
 
-        return await api_repository.list_permission_keys()
+        return await self.api_repository.list_permission_keys()
 
     async def get_platform_overview(self) -> dict:
         return await get_platform_overview()
@@ -127,7 +139,7 @@ class AuthService:
 
     async def update_current_user_profile(self, current_user: User, payload: ProfileUpdate) -> None:
         if payload.email and payload.email != current_user.email:
-            existing_user = await user_repository.get_by_email(payload.email)
+            existing_user = await self.user_repository.get_by_email(payload.email)
             if existing_user and existing_user.id != current_user.id:
                 raise ValidationError("该邮箱地址已被其他用户使用")
 
@@ -150,6 +162,3 @@ class AuthService:
         current_user.session_version += 1
         current_user.refresh_token_jti = None
         await current_user.save(update_fields=["session_version", "refresh_token_jti", "updated_at"])
-
-
-auth_service = AuthService()

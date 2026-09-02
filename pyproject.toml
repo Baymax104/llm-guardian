@@ -20,6 +20,7 @@ dependencies = [
     "starlette==0.52.1",
     "tortoise-orm==0.25.4",
     "pillow==11.1.0",
+    "dependency-injector>=4.45",
 ]
 
 [build-system]
@@ -28,6 +29,10 @@ build-backend = "setuptools.build_meta"
 
 [tool.uv]
 package = false
+
+[[tool.uv.index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true
 
 [tool.setuptools.packages.find]
 include = ["app*"]

@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError as PydanticValidationError
 
 import app.application as app_module
-from app.controllers.upload import upload_controller
+from app.core.container import container
 from app.core.dependency import AuthControl
 from app.repositories.api_repository import ApiRepository
 from app.schemas.system_settings import (
@@ -17,15 +17,15 @@ from app.schemas.system_settings import (
     StorageProvider,
     StorageSettingsUpdate,
 )
-from app.services.system_setting_service import system_setting_service
 from app.settings import settings
+
+system_setting_service = container.system_setting_service()
+upload_service = container.upload_service()
 
 
 class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_get_application_settings_defaults_to_runtime_settings(self) -> None:
-        with patch(
-            "app.services.system_setting_service.system_setting_repository.get_value",
-            new=AsyncMock(return_value=None),
+        with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
         ):
             data = await system_setting_service.get_application_settings()
 
@@ -44,9 +44,7 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data["notification_visible_toasts"], settings.NOTIFICATION_VISIBLE_TOASTS)
 
     async def test_get_logging_settings_defaults_to_runtime_settings(self) -> None:
-        with patch(
-            "app.services.system_setting_service.system_setting_repository.get_value",
-            new=AsyncMock(return_value=None),
+        with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
         ):
             data = await system_setting_service.get_logging_settings()
 
@@ -58,9 +56,7 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data["access_log_requires_restart"])
 
     async def test_get_storage_settings_defaults_to_local_mode(self) -> None:
-        with patch(
-            "app.services.system_setting_service.system_setting_repository.get_value",
-            new=AsyncMock(return_value=None),
+        with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
         ):
             data = await system_setting_service.get_storage_settings()
 
@@ -94,13 +90,9 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         )
 
         with (
-            patch(
-                "app.services.system_setting_service.system_setting_repository.set_value",
-                new=AsyncMock(side_effect=fake_set_value),
+            patch.object(system_setting_service.system_setting_repository, "set_value", new=AsyncMock(side_effect=fake_set_value),
             ),
-            patch(
-                "app.services.system_setting_service.system_setting_repository.get_value",
-                new=AsyncMock(side_effect=fake_get_value),
+            patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
             ),
         ):
             data = await system_setting_service.update_storage_settings(payload)
@@ -152,13 +144,9 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
 
         try:
             with (
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.set_value",
-                    new=AsyncMock(side_effect=fake_set_value),
+                patch.object(system_setting_service.system_setting_repository, "set_value", new=AsyncMock(side_effect=fake_set_value),
                 ),
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.get_value",
-                    new=AsyncMock(side_effect=fake_get_value),
+                patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
                 patch(
                     "app.services.system_setting_service.log_manager.setup_logger",
@@ -244,13 +232,9 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
 
         try:
             with (
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.set_value",
-                    new=AsyncMock(side_effect=fake_set_value),
+                patch.object(system_setting_service.system_setting_repository, "set_value", new=AsyncMock(side_effect=fake_set_value),
                 ),
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.get_value",
-                    new=AsyncMock(side_effect=fake_get_value),
+                patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
                 patch(
                     "app.services.system_setting_service.log_manager.setup_logger",
@@ -309,13 +293,9 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
 
         try:
             with (
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.set_value",
-                    new=AsyncMock(side_effect=fake_set_value),
+                patch.object(system_setting_service.system_setting_repository, "set_value", new=AsyncMock(side_effect=fake_set_value),
                 ),
-                patch(
-                    "app.services.system_setting_service.system_setting_repository.get_value",
-                    new=AsyncMock(side_effect=fake_get_value),
+                patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
                 patch.object(AuthControl, "initialize", new=AsyncMock()) as auth_initialize_mock,
             ):
@@ -337,7 +317,7 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
             StorageSettingsUpdate(provider=StorageProvider.OSS)
 
 
-class UploadControllerStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
+class UploadServiceStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_upload_to_oss_uses_local_storage_when_provider_is_local(self) -> None:
         storage_settings = {
             "provider": StorageProvider.LOCAL.value,
@@ -347,14 +327,14 @@ class UploadControllerStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
         }
 
         with (
-            patch.object(upload_controller, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
+            patch.object(upload_service, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
             patch.object(
-                upload_controller,
+                upload_service,
                 "upload_to_local",
                 new=AsyncMock(return_value="/static/uploads/image/test.png"),
             ) as mock_upload_to_local,
         ):
-            result = await upload_controller.upload_to_oss(b"binary-content", "test.png", "image")
+            result = await upload_service.upload_to_oss(b"binary-content", "test.png", "image")
 
         self.assertEqual(result, "/static/uploads/image/test.png")
         mock_upload_to_local.assert_awaited_once()
@@ -374,11 +354,11 @@ class UploadControllerStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
         }
 
         with (
-            patch("app.controllers.upload.OSS_AVAILABLE", True),
-            patch.object(upload_controller, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
+            patch("app.services.upload_service.OSS_AVAILABLE", True),
+            patch.object(upload_service, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
         ):
             with self.assertRaisesRegex(HTTPException, "对象存储配置不完整"):
-                await upload_controller.upload_to_oss(b"binary-content", "test.png", "image")
+                await upload_service.upload_to_oss(b"binary-content", "test.png", "image")
 
 
 class ApiCatalogFilterTestCase(unittest.TestCase):

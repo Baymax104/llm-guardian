@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from app.core.dependency import AuthControl
-from app.repositories import system_setting_repository
+from app.repositories.system_setting_repository import SystemSettingRepository
 from app.schemas.system_settings import (
     ApplicationSettingsDetail,
     ApplicationSettingsUpdate,
@@ -28,6 +27,9 @@ class SystemSettingService:
     SECURITY_SETTING_DESCRIPTION = "安全配置"
     STORAGE_SETTING_KEY = "storage_config"
     STORAGE_SETTING_DESCRIPTION = "存储配置"
+
+    def __init__(self, system_setting_repository: SystemSettingRepository) -> None:
+        self.system_setting_repository = system_setting_repository
 
     def build_default_application_payload(self) -> dict:
         return {
@@ -162,12 +164,15 @@ class SystemSettingService:
         if reconfigure_logging:
             log_manager.setup_logger(force=True)
         self.apply_app_metadata(app)
+        # Imported lazily to break the dependency.py -> container -> service cycle.
+        from app.core.dependency import AuthControl
+
         await AuthControl.initialize()
 
     async def initialize_runtime_settings(self, *, app: FastAPI | None = None) -> None:
-        application_payload = await system_setting_repository.get_value(self.APPLICATION_SETTING_KEY, default=None)
-        logging_payload = await system_setting_repository.get_value(self.LOGGING_SETTING_KEY, default=None)
-        security_payload = await system_setting_repository.get_value(self.SECURITY_SETTING_KEY, default=None)
+        application_payload = await self.system_setting_repository.get_value(self.APPLICATION_SETTING_KEY, default=None)
+        logging_payload = await self.system_setting_repository.get_value(self.LOGGING_SETTING_KEY, default=None)
+        security_payload = await self.system_setting_repository.get_value(self.SECURITY_SETTING_KEY, default=None)
 
         if application_payload:
             normalized_application_payload = self.build_application_detail(application_payload).model_dump(
@@ -190,12 +195,12 @@ class SystemSettingService:
         await self.refresh_runtime_state(app=app, reconfigure_logging=bool(application_payload or logging_payload))
 
     async def get_application_settings(self) -> dict:
-        stored_payload = await system_setting_repository.get_value(self.APPLICATION_SETTING_KEY, default=None)
+        stored_payload = await self.system_setting_repository.get_value(self.APPLICATION_SETTING_KEY, default=None)
         return self.build_application_detail(stored_payload).model_dump()
 
     async def update_application_settings(self, payload: ApplicationSettingsUpdate, *, app: FastAPI | None = None) -> dict:
         normalized_payload = payload.model_dump()
-        await system_setting_repository.set_value(
+        await self.system_setting_repository.set_value(
             key=self.APPLICATION_SETTING_KEY,
             value=normalized_payload,
             description=self.APPLICATION_SETTING_DESCRIPTION,
@@ -205,12 +210,12 @@ class SystemSettingService:
         return await self.get_application_settings()
 
     async def get_logging_settings(self) -> dict:
-        stored_payload = await system_setting_repository.get_value(self.LOGGING_SETTING_KEY, default=None)
+        stored_payload = await self.system_setting_repository.get_value(self.LOGGING_SETTING_KEY, default=None)
         return self.build_logging_detail(stored_payload).model_dump()
 
     async def update_logging_settings(self, payload: LoggingSettingsUpdate, *, app: FastAPI | None = None) -> dict:
         normalized_payload = payload.model_dump()
-        await system_setting_repository.set_value(
+        await self.system_setting_repository.set_value(
             key=self.LOGGING_SETTING_KEY,
             value=normalized_payload,
             description=self.LOGGING_SETTING_DESCRIPTION,
@@ -220,12 +225,12 @@ class SystemSettingService:
         return await self.get_logging_settings()
 
     async def get_security_settings(self) -> dict:
-        stored_payload = await system_setting_repository.get_value(self.SECURITY_SETTING_KEY, default=None)
+        stored_payload = await self.system_setting_repository.get_value(self.SECURITY_SETTING_KEY, default=None)
         return self.build_security_detail(stored_payload).model_dump()
 
     async def update_security_settings(self, payload: SecuritySettingsUpdate, *, app: FastAPI | None = None) -> dict:
         normalized_payload = payload.model_dump()
-        await system_setting_repository.set_value(
+        await self.system_setting_repository.set_value(
             key=self.SECURITY_SETTING_KEY,
             value=normalized_payload,
             description=self.SECURITY_SETTING_DESCRIPTION,
@@ -235,21 +240,18 @@ class SystemSettingService:
         return await self.get_security_settings()
 
     async def get_storage_settings(self) -> dict:
-        stored_payload = await system_setting_repository.get_value(self.STORAGE_SETTING_KEY, default=None)
+        stored_payload = await self.system_setting_repository.get_value(self.STORAGE_SETTING_KEY, default=None)
         return self.build_storage_detail(stored_payload).model_dump()
 
     async def get_runtime_storage_settings(self) -> dict:
-        stored_payload = await system_setting_repository.get_value(self.STORAGE_SETTING_KEY, default=None)
+        stored_payload = await self.system_setting_repository.get_value(self.STORAGE_SETTING_KEY, default=None)
         return self.build_storage_detail(stored_payload).model_dump()
 
     async def update_storage_settings(self, payload: StorageSettingsUpdate) -> dict:
         normalized_payload = payload.model_dump()
-        await system_setting_repository.set_value(
+        await self.system_setting_repository.set_value(
             key=self.STORAGE_SETTING_KEY,
             value=normalized_payload,
             description=self.STORAGE_SETTING_DESCRIPTION,
         )
         return await self.get_storage_settings()
-
-
-system_setting_service = SystemSettingService()

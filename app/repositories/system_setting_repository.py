@@ -30,6 +30,3 @@ class SystemSettingRepository(BaseRepository[SystemSetting, BaseModel, BaseModel
             setting.description = description
         await setting.save(update_fields=["value", "description", "updated_at"])
         return setting
-
-
-system_setting_repository = SystemSettingRepository()

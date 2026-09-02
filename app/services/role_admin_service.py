@@ -10,17 +10,28 @@ from app.core.navigation import (
 from app.core.transactions import managed_transaction
 from app.core.exceptions import ValidationError
 from app.models import User
-from app.repositories import api_repository, role_repository
+from app.repositories.api_repository import ApiRepository
+from app.repositories.role_repository import RoleRepository
 from app.schemas.roles import RoleCreate, RoleUpdate
-from app.services.admin_permission_service import admin_permission_service
+from app.services.admin_permission_service import AdminPermissionService
 
 
 class RoleAdminService:
+    def __init__(
+        self,
+        role_repository: RoleRepository,
+        api_repository: ApiRepository,
+        admin_permission_service: AdminPermissionService,
+    ) -> None:
+        self.role_repository = role_repository
+        self.api_repository = api_repository
+        self.admin_permission_service = admin_permission_service
+
     def build_search_query(self, role_name: str = "") -> Q:
         return Q(name__contains=role_name) if role_name else Q()
 
     async def list_roles(self, *, page: int, page_size: int, role_name: str = "") -> dict:
-        total, data = await role_repository.list_roles(
+        total, data = await self.role_repository.list_roles(
             page=page,
             page_size=page_size,
             search=self.build_search_query(role_name),
@@ -28,7 +39,7 @@ class RoleAdminService:
         return {"data": data, "total": total, "page": page, "page_size": page_size}
 
     async def get_role_detail(self, role_id: int) -> dict:
-        role = await role_repository.get_or_raise(role_id, "角色不存在")
+        role = await self.role_repository.get_or_raise(role_id, "角色不存在")
         data = await role.to_dict()
         data["menu_paths"] = sorted(data.get("menu_paths") or [])
         data["api_ids"] = sorted(int(api_id) for api_id in (data.get("api_ids") or []))
@@ -37,7 +48,7 @@ class RoleAdminService:
         return data
 
     async def get_permission_options(self) -> dict:
-        api_items = await api_repository.list_all_for_permissions()
+        api_items = await self.api_repository.list_all_for_permissions()
         api_groups: dict[str, list[dict]] = {}
 
         for api_item in api_items:
@@ -69,7 +80,7 @@ class RoleAdminService:
         normalized_api_ids = sorted({int(api_id) for api_id in (api_ids or [])})
 
         if normalized_api_ids:
-            existing_api_ids = set(await api_repository.model.filter(id__in=normalized_api_ids).values_list("id", flat=True))
+            existing_api_ids = set(await self.api_repository.model.filter(id__in=normalized_api_ids).values_list("id", flat=True))
             missing_api_ids = [str(api_id) for api_id in normalized_api_ids if api_id not in existing_api_ids]
             if missing_api_ids:
                 raise ValidationError(f"API权限不存在: {', '.join(missing_api_ids)}")
@@ -77,19 +88,19 @@ class RoleAdminService:
         return normalized_menu_paths, normalized_api_ids
 
     async def create_role(self, role_in: RoleCreate, *, actor: User) -> None:
-        if await role_repository.exists_by_name(role_in.name):
+        if await self.role_repository.exists_by_name(role_in.name):
             raise ValidationError("该角色名称已存在")
         menu_paths, api_ids = await self._normalize_role_permissions(
             menu_paths=role_in.menu_paths,
             api_ids=role_in.api_ids,
         )
-        await admin_permission_service.ensure_can_create_role(
+        await self.admin_permission_service.ensure_can_create_role(
             actor=actor,
             menu_paths=menu_paths,
             api_ids=api_ids,
         )
         async with managed_transaction():
-            await role_repository.create(
+            await self.role_repository.create(
                 {
                     "name": role_in.name,
                     "desc": role_in.desc,
@@ -99,8 +110,8 @@ class RoleAdminService:
             )
 
     async def update_role(self, role_in: RoleUpdate, *, actor: User) -> None:
-        current_role = await role_repository.get_or_raise(role_in.id, "角色不存在")
-        if role_in.name and await role_repository.exists_by_name(role_in.name, exclude_id=role_in.id):
+        current_role = await self.role_repository.get_or_raise(role_in.id, "角色不存在")
+        if role_in.name and await self.role_repository.exists_by_name(role_in.name, exclude_id=role_in.id):
             raise ValidationError("该角色名称已存在")
 
         update_data = role_in.model_dump(exclude_unset=True, exclude={"id"})
@@ -109,7 +120,7 @@ class RoleAdminService:
                 menu_paths=update_data.get("menu_paths", current_role.menu_paths),
                 api_ids=update_data.get("api_ids", current_role.api_ids),
             )
-            await admin_permission_service.ensure_can_update_role(
+            await self.admin_permission_service.ensure_can_update_role(
                 actor=actor,
                 current_role=current_role,
                 next_menu_paths=menu_paths,
@@ -118,16 +129,14 @@ class RoleAdminService:
             update_data["menu_paths"] = menu_paths
             update_data["api_ids"] = api_ids
         else:
-            await admin_permission_service.ensure_can_manage_role(actor=actor, role=current_role, action="修改")
+            await self.admin_permission_service.ensure_can_manage_role(actor=actor, role=current_role, action="修改")
 
         async with managed_transaction():
-            await role_repository.update(role_in.id, update_data)
+            await self.role_repository.update(role_in.id, update_data)
 
     async def delete_role(self, role_id: int, *, actor: User) -> None:
-        role = await role_repository.get_or_raise(role_id, "角色不存在")
-        await admin_permission_service.ensure_can_manage_role(actor=actor, role=role, action="删除")
+        role = await self.role_repository.get_or_raise(role_id, "角色不存在")
+        await self.admin_permission_service.ensure_can_manage_role(actor=actor, role=role, action="删除")
         async with managed_transaction():
-            await role_repository.remove(role_id)
+            await self.role_repository.remove(role_id)
 
-
-role_admin_service = RoleAdminService()

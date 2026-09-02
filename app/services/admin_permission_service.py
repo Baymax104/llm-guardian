@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from app.core.exceptions import AuthorizationError
 from app.models.admin import Role, User
-from app.repositories import role_repository
+from app.repositories.role_repository import RoleRepository
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,18 +27,21 @@ class PermissionScope:
 
 
 class AdminPermissionService:
+    def __init__(self, role_repository: RoleRepository) -> None:
+        self.role_repository = role_repository
+
     async def get_user_scope(self, user: User) -> PermissionScope:
         if user.is_superuser:
             return PermissionScope.from_bundle(menu_paths=["*"], api_ids=[-1])
 
-        permission_bundle = await role_repository.list_permissions_for_user(user.id)
+        permission_bundle = await self.role_repository.list_permissions_for_user(user.id)
         return PermissionScope.from_bundle(
             menu_paths=permission_bundle["menu_paths"],
             api_ids=permission_bundle["api_ids"],
         )
 
     async def get_scope_for_role_ids(self, role_ids: list[int] | None) -> PermissionScope:
-        permission_bundle = await role_repository.list_permissions_for_role_ids(list(role_ids or []))
+        permission_bundle = await self.role_repository.list_permissions_for_role_ids(list(role_ids or []))
         return PermissionScope.from_bundle(
             menu_paths=permission_bundle["menu_paths"],
             api_ids=permission_bundle["api_ids"],
@@ -126,6 +129,3 @@ class AdminPermissionService:
         next_scope = PermissionScope.from_bundle(menu_paths=next_menu_paths, api_ids=next_api_ids)
         if not actor_scope.strictly_includes(next_scope):
             raise AuthorizationError("不能修改为同级或更高权限角色")
-
-
-admin_permission_service = AdminPermissionService()

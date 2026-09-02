@@ -55,6 +55,3 @@ class UserRepository(BaseRepository[User, UserCreate, UserUpdate]):
 
         for role_id in role_ids:
             await user.roles.add(role_map[role_id])
-
-
-user_repository = UserRepository()

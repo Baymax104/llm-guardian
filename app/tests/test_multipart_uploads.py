@@ -13,6 +13,11 @@ from starlette.datastructures import FormData, Headers, UploadFile
 
 from app.api.v1.base.base import update_user_profile
 from app.api.v1.system_settings.system_settings import update_application_settings
+from app.core.container import container
+
+upload_service = container.upload_service()
+auth_service = container.auth_service()
+system_setting_service = container.system_setting_service()
 
 
 class _FakeRequest:
@@ -52,13 +57,21 @@ def test_update_profile_multipart_replace_uploads_avatar():
     request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form)
 
     with (
-        patch(
-            "app.api.v1.base.base.upload_service.upload_avatar",
+        patch.object(
+            upload_service,
+            "upload_avatar",
             new=AsyncMock(return_value={"url": "/static/avatar/new.webp"}),
         ) as upload_mock,
-        patch("app.api.v1.base.base.auth_service.update_current_user_profile", new=AsyncMock()) as update_mock,
+        patch.object(auth_service, "update_current_user_profile", new=AsyncMock()) as update_mock,
     ):
-        asyncio.run(update_user_profile(request=request, current_user=_User()))
+        asyncio.run(
+        update_user_profile(
+            request=request,
+            current_user=_User(),
+            auth_service=auth_service,
+            upload_service=upload_service,
+        )
+    )
 
     upload_mock.assert_awaited_once()
     assert upload_mock.await_args.args[0] is upload
@@ -75,10 +88,17 @@ def test_update_profile_multipart_remove_clears_avatar():
     request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form)
 
     with (
-        patch("app.api.v1.base.base.upload_service.upload_avatar", new=AsyncMock()) as upload_mock,
-        patch("app.api.v1.base.base.auth_service.update_current_user_profile", new=AsyncMock()) as update_mock,
+        patch.object(upload_service, "upload_avatar", new=AsyncMock()) as upload_mock,
+        patch.object(auth_service, "update_current_user_profile", new=AsyncMock()) as update_mock,
     ):
-        asyncio.run(update_user_profile(request=request, current_user=_User()))
+        asyncio.run(
+        update_user_profile(
+            request=request,
+            current_user=_User(),
+            auth_service=auth_service,
+            upload_service=upload_service,
+        )
+    )
 
     upload_mock.assert_not_awaited()
     payload = update_mock.await_args.args[1]
@@ -99,10 +119,17 @@ def test_update_profile_json_flow_still_supported():
         },
     )
     with (
-        patch("app.api.v1.base.base.upload_service.upload_avatar", new=AsyncMock()) as upload_mock,
-        patch("app.api.v1.base.base.auth_service.update_current_user_profile", new=AsyncMock()) as update_mock,
+        patch.object(upload_service, "upload_avatar", new=AsyncMock()) as upload_mock,
+        patch.object(auth_service, "update_current_user_profile", new=AsyncMock()) as update_mock,
     ):
-        asyncio.run(update_user_profile(request=request, current_user=_User()))
+        asyncio.run(
+        update_user_profile(
+            request=request,
+            current_user=_User(),
+            auth_service=auth_service,
+            upload_service=upload_service,
+        )
+    )
 
     upload_mock.assert_not_awaited()
     payload = update_mock.await_args.args[1]
@@ -133,16 +160,25 @@ def test_update_application_settings_multipart_uploads_login_image():
     request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=None)
 
     with (
-        patch(
-            "app.api.v1.system_settings.system_settings.upload_service.upload_image",
+        patch.object(
+            upload_service,
+            "upload_image",
             new=AsyncMock(return_value={"url": "/static/image/login.png"}),
         ) as upload_mock,
-        patch(
-            "app.api.v1.system_settings.system_settings.system_setting_service.update_application_settings",
+        patch.object(
+            system_setting_service,
+            "update_application_settings",
             new=AsyncMock(return_value={}),
         ) as update_mock,
     ):
-        asyncio.run(update_application_settings(request=request, current_user=_User(is_superuser=True)))
+        asyncio.run(
+        update_application_settings(
+            request=request,
+            current_user=_User(is_superuser=True),
+            system_setting_service=system_setting_service,
+            upload_service=upload_service,
+        )
+    )
 
     upload_mock.assert_awaited_once()
     assert upload_mock.await_args.args[0] is upload
@@ -174,15 +210,24 @@ def test_update_application_settings_multipart_remove_clears_login_image():
     request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=None)
 
     with (
-        patch(
-            "app.api.v1.system_settings.system_settings.upload_service.upload_image", new=AsyncMock()
+        patch.object(
+            upload_service,
+            "upload_image", new=AsyncMock()
         ) as upload_mock,
-        patch(
-            "app.api.v1.system_settings.system_settings.system_setting_service.update_application_settings",
+        patch.object(
+            system_setting_service,
+            "update_application_settings",
             new=AsyncMock(return_value={}),
         ) as update_mock,
     ):
-        asyncio.run(update_application_settings(request=request, current_user=_User(is_superuser=True)))
+        asyncio.run(
+        update_application_settings(
+            request=request,
+            current_user=_User(is_superuser=True),
+            system_setting_service=system_setting_service,
+            upload_service=upload_service,
+        )
+    )
 
     upload_mock.assert_not_awaited()
     payload = update_mock.await_args.args[0]

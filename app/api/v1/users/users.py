@@ -1,15 +1,21 @@
-from fastapi import APIRouter, Query
+from typing import Annotated
 
+from dependency_injector.wiring import Provide, inject
+from fastapi import APIRouter, Depends, Query
+
+from app.core.container import Container
 from app.core.dependency import CurrentUser
 from app.schemas.base import Success, SuccessExtra
 from app.schemas.users import ResetPasswordRequest, UserCreate, UserUpdate
-from app.services import user_admin_service
+from app.services.user_admin_service import UserAdminService
 
 router = APIRouter()
 
 
 @router.get("/list", summary="查看用户列表")
+@inject
 async def list_user(
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
     page: int = Query(1, description="页码"),
     page_size: int = Query(10, description="每页数量"),
     username: str = Query("", description="用户名称，用于搜索"),
@@ -27,29 +33,53 @@ async def list_user(
 
 
 @router.get("/get", summary="查看用户")
-async def get_user(user_id: int = Query(..., description="用户ID")):
+@inject
+async def get_user(
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
+    user_id: int = Query(..., description="用户ID"),
+):
     return Success(data=await user_admin_service.get_user_detail(user_id))
 
 
 @router.post("/create", summary="创建用户")
-async def create_user(user_in: UserCreate, current_user: CurrentUser):
+@inject
+async def create_user(
+    user_in: UserCreate,
+    current_user: CurrentUser,
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
+):
     await user_admin_service.create_user(user_in, actor=current_user)
     return Success(msg="创建成功")
 
 
 @router.post("/update", summary="更新用户")
-async def update_user(user_in: UserUpdate, current_user: CurrentUser):
+@inject
+async def update_user(
+    user_in: UserUpdate,
+    current_user: CurrentUser,
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
+):
     await user_admin_service.update_user(user_in, actor=current_user)
     return Success(msg="更新成功")
 
 
 @router.delete("/delete", summary="删除用户")
-async def delete_user(current_user: CurrentUser, user_id: int = Query(..., description="用户ID")):
+@inject
+async def delete_user(
+    current_user: CurrentUser,
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
+    user_id: int = Query(..., description="用户ID"),
+):
     await user_admin_service.delete_user(user_id=user_id, actor=current_user)
     return Success(msg="删除成功")
 
 
 @router.post("/reset_password", summary="重置密码")
-async def reset_password(payload: ResetPasswordRequest, current_user: CurrentUser):
+@inject
+async def reset_password(
+    payload: ResetPasswordRequest,
+    current_user: CurrentUser,
+    user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
+):
     await user_admin_service.reset_user_password(payload, actor=current_user)
     return Success(msg="密码更新成功")

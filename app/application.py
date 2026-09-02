@@ -8,10 +8,16 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.api.v1.apis import apis
+from app.api.v1.base import base
+from app.api.v1.roles import roles
+from app.api.v1.system_settings import system_settings
+from app.api.v1.upload import upload
+from app.api.v1.users import users
+from app.core.container import container
 from app.core.db_runtime import DatabaseRuntime
 from app.core.init_app import make_middlewares, register_exceptions, register_routers
 from app.repositories.api_repository import ApiRepository
-from app.services import system_setting_service
 from app.settings import settings
 from app.utils.log_control import init_logging, logger
 
@@ -48,7 +54,7 @@ async def lifespan(app: FastAPI):
     try:
         await app.state.db_runtime.initialize()
         async with app.state.db_runtime.activate():
-            await system_setting_service.initialize_runtime_settings(app=app)
+            await container.system_setting_service().initialize_runtime_settings(app=app)
             logger.info("Runtime settings initialized")
         logger.info("Application startup completed")
     except Exception as exc:
@@ -85,6 +91,10 @@ def create_app() -> FastAPI:
     )
     register_exceptions(app)
     register_routers(app, prefix="/api")
+
+    # Wire the DI container to route modules so that Provide[...] markers
+    # in endpoint signatures resolve to container providers.
+    container.wire(modules=[apis, base, roles, system_settings, upload, users])
 
     app.mount("/static", StaticFiles(directory=settings.storage_root_path, check_dir=False), name="static")
 

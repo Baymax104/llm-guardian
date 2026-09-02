@@ -1,17 +1,24 @@
-from typing import List, Optional
+from typing import Annotated, List, Optional
 
-from fastapi import APIRouter, File, Query, UploadFile
+from dependency_injector.wiring import Provide, inject
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
+from app.core.container import Container
 from app.core.dependency import CurrentUser
 from app.schemas.base import Success
 from app.schemas.upload import BatchFileUploadResp, FileDeleteResp, FileListResp, FileUploadResp
-from app.services.upload_service import upload_service
+from app.services.upload_service import UploadService
 
 router = APIRouter()
 
 
 @router.post("/image", summary="上传图片", response_model=FileUploadResp)
-async def upload_image(_current_user: CurrentUser, file: UploadFile = File(...)):
+@inject
+async def upload_image(
+    _current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
+    file: UploadFile = File(...),
+):
     """
     上传单个图片文件到对象存储或本地存储
 
@@ -31,7 +38,12 @@ async def upload_image(_current_user: CurrentUser, file: UploadFile = File(...))
 
 
 @router.post("/files", summary="批量上传文件", response_model=BatchFileUploadResp)
-async def upload_files(_current_user: CurrentUser, files: List[UploadFile] = File(...)):
+@inject
+async def upload_files(
+    _current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
+    files: List[UploadFile] = File(...),
+):
     """
     批量上传文件到对象存储或本地存储
 
@@ -51,8 +63,10 @@ async def upload_files(_current_user: CurrentUser, files: List[UploadFile] = Fil
 
 
 @router.get("/list", summary="获取对象存储文件列表", response_model=FileListResp)
+@inject
 async def list_files(
     _current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
     prefix: Optional[str] = Query(None, description="路径前缀，例如 image/"),
     max_keys: int = Query(100, description="最大返回数量", gt=0, le=1000),
 ):
@@ -72,8 +86,10 @@ async def list_files(
 
 
 @router.delete("/delete", summary="删除文件", response_model=FileDeleteResp)
+@inject
 async def delete_file(
     _current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
     file_key: str = Query(..., description="文件的对象存储键值或本地路径"),
 ):
     """
@@ -91,8 +107,10 @@ async def delete_file(
 
 
 @router.post("/set-public-acl", summary="批量设置文件ACL为公共读")
+@inject
 async def set_public_acl(
     current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
     prefix: Optional[str] = Query(None, description="路径前缀，例如 image/"),
 ):
     """

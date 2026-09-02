@@ -2,10 +2,12 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from app.core.container import container
 from app.core.exceptions import AuthorizationError, ValidationError
 from app.schemas.users import ResetPasswordRequest, UserCreate, UserUpdate
-from app.services.user_admin_service import user_admin_service
 from app.utils.password import get_password_hash, verify_password
+
+user_admin_service = container.user_admin_service()
 
 
 class DummyUser:
@@ -32,7 +34,7 @@ class UserAdminServiceResetPasswordTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_superuser_can_reset_own_password(self) -> None:
         user = DummyUser(is_superuser=True)
 
-        with patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=user)):
             await user_admin_service.reset_user_password(
                 ResetPasswordRequest(user_id=1, new_password="NewPass1!"),
                 actor=user,
@@ -45,7 +47,7 @@ class UserAdminServiceResetPasswordTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_superuser_cannot_reset_other_superuser_password(self) -> None:
         user = DummyUser(is_superuser=True)
 
-        with patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=user)):
+        with patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=user)):
             with self.assertRaisesRegex(ValidationError, "不允许重置其他超级管理员密码"):
                 await user_admin_service.reset_user_password(
                     ResetPasswordRequest(user_id=1, new_password="NewPass1!"),
@@ -58,8 +60,8 @@ class UserAdminServiceResetPasswordTestCase(unittest.IsolatedAsyncioTestCase):
         actor = DummyUser(id=1, is_superuser=True)
         user = DummyUser(id=2, is_superuser=False)
 
-        with patch(
-            "app.services.user_admin_service.user_repository.get",
+        with patch.object(
+            user_admin_service.user_repository, "get",
             new=AsyncMock(return_value=user),
         ):
             await user_admin_service.reset_user_password(
@@ -75,8 +77,8 @@ class UserAdminServiceResetPasswordTestCase(unittest.IsolatedAsyncioTestCase):
         actor = DummyUser(id=1, is_superuser=True)
         user = DummyUser(id=2, is_superuser=False)
 
-        with patch(
-            "app.services.user_admin_service.user_repository.get",
+        with patch.object(
+            user_admin_service.user_repository, "get",
             new=AsyncMock(return_value=user),
         ):
             with self.assertRaisesRegex(ValidationError, "新密码不能与当前密码相同"):
@@ -90,9 +92,9 @@ class UserAdminServiceResetPasswordTestCase(unittest.IsolatedAsyncioTestCase):
         target = DummyUser(id=2, is_superuser=False)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=target)),
-            patch(
-                "app.services.user_admin_service.role_repository.list_permissions_for_user",
+            patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=target)),
+            patch.object(
+                user_admin_service.role_repository, "list_permissions_for_user",
                 new=AsyncMock(
                     side_effect=lambda user_id: (
                         {"menu_paths": ["/dashboard", "/system/users"], "api_ids": [1, 2]}
@@ -114,8 +116,8 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
         user = DummyUser(id=1, is_superuser=True)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=user)),
-            patch("app.services.user_admin_service.user_repository.update", new=AsyncMock()) as update_mock,
+            patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=user)),
+            patch.object(user_admin_service.user_repository, "update", new=AsyncMock()) as update_mock,
         ):
             with self.assertRaisesRegex(ValidationError, "不能禁用自己的账户"):
                 await user_admin_service.update_user(UserUpdate(id=1, is_active=False), actor=user)
@@ -127,8 +129,8 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
         user = DummyUser(id=2, is_superuser=False)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=user)),
-            patch("app.services.user_admin_service.user_repository.update", new=AsyncMock(return_value=user)) as update_mock,
+            patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=user)),
+            patch.object(user_admin_service.user_repository, "update", new=AsyncMock(return_value=user)) as update_mock,
         ):
             await user_admin_service.update_user(UserUpdate(id=2, is_active=False), actor=actor)
 
@@ -139,9 +141,9 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
         target = DummyUser(id=2, is_superuser=False)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=target)),
-            patch(
-                "app.services.user_admin_service.role_repository.list_permissions_for_user",
+            patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=target)),
+            patch.object(
+                user_admin_service.role_repository, "list_permissions_for_user",
                 new=AsyncMock(
                     side_effect=lambda user_id: (
                         {"menu_paths": ["/dashboard", "/system/users"], "api_ids": [1, 2]}
@@ -150,7 +152,7 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
                     )
                 ),
             ),
-            patch("app.services.user_admin_service.user_repository.update", new=AsyncMock()) as update_mock,
+            patch.object(user_admin_service.user_repository, "update", new=AsyncMock()) as update_mock,
         ):
             with self.assertRaisesRegex(AuthorizationError, "超级管理员"):
                 await user_admin_service.update_user(UserUpdate(id=2, is_superuser=True), actor=actor)
@@ -162,9 +164,9 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
         target = DummyUser(id=2, is_superuser=False)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get", new=AsyncMock(return_value=target)),
-            patch(
-                "app.services.user_admin_service.role_repository.list_permissions_for_user",
+            patch.object(user_admin_service.user_repository, "get", new=AsyncMock(return_value=target)),
+            patch.object(
+                user_admin_service.role_repository, "list_permissions_for_user",
                 new=AsyncMock(
                     side_effect=lambda user_id: (
                         {"menu_paths": ["/dashboard", "/system/users"], "api_ids": [1, 2]}
@@ -173,7 +175,7 @@ class UserAdminServiceUpdateUserTestCase(unittest.IsolatedAsyncioTestCase):
                     )
                 ),
             ),
-            patch("app.services.user_admin_service.user_repository.update", new=AsyncMock()) as update_mock,
+            patch.object(user_admin_service.user_repository, "update", new=AsyncMock()) as update_mock,
         ):
             with self.assertRaisesRegex(AuthorizationError, "同级或更高权限账户"):
                 await user_admin_service.update_user(UserUpdate(id=2, password="Another1!"), actor=actor)
@@ -188,11 +190,11 @@ class UserAdminServiceCreateUserTestCase(unittest.IsolatedAsyncioTestCase):
         default_role = SimpleNamespace(id=9)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get_by_email", new=AsyncMock(return_value=None)),
-            patch("app.services.user_admin_service.user_repository.get_by_username", new=AsyncMock(return_value=None)),
-            patch("app.services.user_admin_service.role_repository.get_by_name", new=AsyncMock(return_value=default_role)),
-            patch("app.services.user_admin_service.user_repository.create", new=AsyncMock(return_value=new_user)),
-            patch("app.services.user_admin_service.user_repository.assign_roles", new=AsyncMock()) as assign_roles_mock,
+            patch.object(user_admin_service.user_repository, "get_by_email", new=AsyncMock(return_value=None)),
+            patch.object(user_admin_service.user_repository, "get_by_username", new=AsyncMock(return_value=None)),
+            patch.object(user_admin_service.role_repository, "get_by_name", new=AsyncMock(return_value=default_role)),
+            patch.object(user_admin_service.user_repository, "create", new=AsyncMock(return_value=new_user)),
+            patch.object(user_admin_service.user_repository, "assign_roles", new=AsyncMock()) as assign_roles_mock,
         ):
             await user_admin_service.create_user(
                 UserCreate(
@@ -211,8 +213,8 @@ class UserAdminServiceCreateUserTestCase(unittest.IsolatedAsyncioTestCase):
         actor = DummyUser(id=1, is_superuser=False)
 
         with (
-            patch("app.services.user_admin_service.user_repository.get_by_email", new=AsyncMock(return_value=None)),
-            patch("app.services.user_admin_service.user_repository.get_by_username", new=AsyncMock(return_value=None)),
+            patch.object(user_admin_service.user_repository, "get_by_email", new=AsyncMock(return_value=None)),
+            patch.object(user_admin_service.user_repository, "get_by_username", new=AsyncMock(return_value=None)),
         ):
             with self.assertRaisesRegex(AuthorizationError, "超级管理员"):
                 await user_admin_service.create_user(

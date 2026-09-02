@@ -1,15 +1,19 @@
-from fastapi import APIRouter, Cookie, File, Request, Response, UploadFile
+from typing import Annotated
+
+from dependency_injector.wiring import Provide, inject
+from fastapi import APIRouter, Cookie, Depends, File, Request, Response, UploadFile
 from pydantic import ValidationError as PydanticValidationError
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
+from app.core.container import Container
 from app.core.dependency import AuthControl, CurrentUser
 from app.core.exceptions import AuthenticationError, ValidationError
 from app.schemas.base import Success
 from app.schemas.login import CredentialsSchema
 from app.schemas.users import ProfileUpdate, UpdatePassword
+from app.services.auth_service import AuthService
+from app.services.upload_service import UploadService
 from app.settings import settings
-from app.services import auth_service
-from app.services.upload_service import upload_service
 from app.utils.password import get_password_policy
 
 router = APIRouter()
@@ -39,7 +43,13 @@ def build_public_token_payload(payload: dict) -> dict:
 
 
 @router.post("/access_token", summary="获取token")
-async def login_access_token(credentials: CredentialsSchema, request: Request, response: Response):
+@inject
+async def login_access_token(
+    credentials: CredentialsSchema,
+    request: Request,
+    response: Response,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     client_ip = AuthControl.get_client_ip(request)
     await AuthControl.enforce_rate_limit(f"login:{client_ip}:{credentials.username}")
     payload = await auth_service.login(credentials)
@@ -48,9 +58,11 @@ async def login_access_token(credentials: CredentialsSchema, request: Request, r
 
 
 @router.post("/refresh_token", summary="刷新访问令牌")
+@inject
 async def refresh_token(
     raw_request: Request,
     response: Response,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
     refresh_token_cookie: str | None = Cookie(default=None, alias=settings.REFRESH_TOKEN_COOKIE_NAME),
 ):
     client_ip = AuthControl.get_client_ip(raw_request)
@@ -83,22 +95,38 @@ async def get_app_meta():
 
 
 @router.get("/userinfo", summary="查看用户信息")
-async def get_userinfo(current_user: CurrentUser):
+@inject
+async def get_userinfo(
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     return Success(data=await auth_service.get_current_user_info(current_user))
 
 
 @router.get("/usermenu", summary="查看用户菜单")
-async def get_user_menu(current_user: CurrentUser):
+@inject
+async def get_user_menu(
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     return Success(data=await auth_service.get_current_user_menu(current_user))
 
 
 @router.get("/userapi", summary="查看用户API")
-async def get_user_api(current_user: CurrentUser):
+@inject
+async def get_user_api(
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     return Success(data=await auth_service.get_current_user_api_permissions(current_user))
 
 
 @router.get("/overview", summary="查看管理台概览")
-async def get_overview(_current_user: CurrentUser):
+@inject
+async def get_overview(
+    _current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     return Success(data=await auth_service.get_platform_overview())
 
 
@@ -108,7 +136,12 @@ async def get_runtime_password_policy(_current_user: CurrentUser):
 
 
 @router.post("/update_password", summary="修改密码")
-async def update_user_password(req_in: UpdatePassword, current_user: CurrentUser):
+@inject
+async def update_user_password(
+    req_in: UpdatePassword,
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     await auth_service.update_current_user_password(current_user, req_in)
     return Success(msg="修改成功")
 
@@ -132,7 +165,13 @@ def _build_profile_update(data: dict) -> ProfileUpdate:
 
 
 @router.post("/update_profile", summary="更新个人信息")
-async def update_user_profile(request: Request, current_user: CurrentUser):
+@inject
+async def update_user_profile(
+    request: Request,
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
+):
     """Update the current user's profile.
 
     Accepts either JSON (avatar handled via the `avatar` URL) or multipart form-data
@@ -165,12 +204,22 @@ async def update_user_profile(request: Request, current_user: CurrentUser):
 
 
 @router.post("/upload_avatar", summary="上传头像")
-async def upload_avatar(_current_user: CurrentUser, file: UploadFile = File(...)):
+@inject
+async def upload_avatar(
+    _current_user: CurrentUser,
+    upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
+    file: UploadFile = File(...),
+):
     return Success(data=await upload_service.upload_avatar(file))
 
 
 @router.post("/logout", summary="用户注销")
-async def logout(response: Response, current_user: CurrentUser):
+@inject
+async def logout(
+    response: Response,
+    current_user: CurrentUser,
+    auth_service: Annotated[AuthService, Depends(Provide[Container.auth_service])],
+):
     await auth_service.logout(current_user)
     clear_refresh_token_cookie(response)
     return Success(msg="注销成功")
