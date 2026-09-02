@@ -1,47 +1,56 @@
-# Repository Guidelines
+# 仓库指南
 
-## Project Structure & Module Organization
-`app/` contains the FastAPI backend. Keep HTTP routes in `app/api/v1/`, business logic in `app/controllers/`, ORM models in `app/models/`, schemas in `app/schemas/`, and framework setup in `app/core/` and `app/settings/`. Backend checks live in `app/tests/`.
+## 项目结构与模块组织
+`app/` 为 FastAPI 后端。HTTP 路由放在 `app/api/v1/`，业务逻辑放在 `app/services/`，数据访问放在 `app/repositories/`，ORM 模型放在 `app/models/`，Pydantic schema 放在 `app/schemas/`，框架装配与基础设施放在 `app/core/` 与 `app/settings/`。后端测试位于 `app/tests/`。
 
-`migrations/` stores committed Aerich schema history. Treat `migrations/models/*.py` as version-controlled application code, not disposable local artifacts.
+依赖注入统一使用 `app/core/container.py` 中的 dependency-injector 容器：repository 与 service 均以 Singleton 提供并在构造函数中注入依赖；路由端点通过 `Annotated[XxxService, Depends(Provide[Container.xxx])]` + `@inject` 获取实例。禁止重新引入模块级手动实例化的单例出口。
 
-`web/` contains the Vite + React frontend. Use `web/src/api/` for API clients, `web/src/components/` for reusable UI, `web/src/pages/` for routed screens, `web/src/router/` for navigation, and `web/src/utils/` or `web/src/hooks/` for shared code. Static files belong in `web/public/` or `web/src/assets/`. Entrypoints are `app/cli.py` for backend operations, `app/asgi.py` for the ASGI app, and `web/src/main.jsx` for the client.
+`migrations/` 存放已提交的 Aerich schema 历史。`migrations/models/*.py` 应视为版本控制的应用代码，而非可丢弃的本地产物。
 
-## Build, Test, and Development Commands
-Backend:
-- `uv sync` installs Python dependencies, including `pytest`.
-- `uv run python -m app bootstrap` applies committed migrations, seeds baseline data, and refreshes API metadata for a fresh environment.
-- `uv run python -m app db upgrade` applies committed schema migrations only.
-- `uv run python -m app serve` starts Granian/FastAPI on `http://localhost:9999`.
+`web/` 为 Vite + React 前端。API 客户端放在 `web/src/api/`，可复用 UI 组件放在 `web/src/components/`，路由页面放在 `web/src/pages/`，导航配置放在 `web/src/router/`，共享工具放在 `web/src/utils/` 或 `web/src/hooks/`。静态资源放在 `web/public/` 或 `web/src/assets/`。入口文件：后端操作为 `app/cli.py`，ASGI 应用为 `app/asgi.py`，客户端为 `web/src/main.jsx`。
 
-Frontend:
-- `cd web && pnpm install` installs the UI dependencies.
-- `cd web && pnpm dev` starts the Vite dev server.
-- `cd web && pnpm build` creates the production bundle.
-- `cd web && pnpm lint` runs ESLint.
+## 构建、测试与开发命令
+后端：
+- `uv sync` 安装 Python 依赖（包含 `pytest`）。
+- `uv run python -m app bootstrap` 应用已提交的迁移、播种基线数据并刷新 API 元数据，用于初始化全新环境。
+- `uv run python -m app db upgrade` 仅应用已提交的 schema 迁移。
+- `uv run python -m app serve` 在 `http://localhost:9999` 启动 Granian/FastAPI。
 
-Testing:
-- `uv run python -m pytest app/tests` runs the backend test suite.
-- `uv run python -m pytest app/tests/test_log_system.py` runs the log-system regression checks only.
+前端：
+- `cd web && pnpm install` 安装 UI 依赖。
+- `cd web && pnpm dev` 启动 Vite 开发服务器。
+- `cd web && pnpm build` 构建生产包。
+- `cd web && pnpm lint` 运行 ESLint。
 
-## Coding Style & Naming Conventions
-Python uses 4-space indentation and the repo is configured for Black, Ruff, and isort with a 120-character line length. Prefer `snake_case` for modules, functions, and variables. Keep route, controller, and schema names aligned by feature.
+测试：
+- `uv run python -m pytest app/tests` 运行后端测试套件。
+- `uv run python -m pytest app/tests/test_log_system.py` 仅运行日志系统回归检查。
 
-When changing Tortoise models in `app/models/`, generate and commit the matching Aerich migration in `migrations/models/` as part of the same change. Do not rely on local auto-created databases or uncommitted migration state.
+## Python 调用规范
+- **禁止直接调用 `python`、`pip`、`pytest` 等命令**，必须通过 `uv run` 在项目虚拟环境中执行，例如 `uv run python -m pytest app/tests`、`uv run python -m app serve`。
+- 安装或移除依赖使用 `uv add` / `uv remove`，禁止使用 `pip install`。
+- 一次性脚本也须通过 `uv run python <script.py>` 运行，确保解释器与依赖版本和项目一致。
 
-React code uses ES modules, functional components, 2-space indentation, and no semicolons in existing files. Use `PascalCase` for components and page folders such as `UserManagement/`, `camelCase` for hooks and utilities, and `index.jsx` as the feature entry file when a folder groups related code.
+## 编码风格与命名约定
+Python 使用 4 空格缩进，仓库已配置 Black、Ruff 和 isort，行宽 120 字符。模块、函数、变量使用 `snake_case`。路由、service、schema 的命名按功能保持对齐。
 
-## Testing Guidelines
-Automated coverage is currently light: there is no configured frontend test runner or coverage threshold. Add backend tests under `app/tests/test_*.py`, keep them deterministic, and write them in `pytest`-compatible style so they run under `uv run python -m pytest app/tests`. For schema changes, verify the generated migration and run at least `uv run python -m app db upgrade` against a local database before opening a PR. For UI work, run at minimum `pnpm lint` and `pnpm build`.
+修改 `app/models/` 中的 Tortoise 模型时，必须在同一次变更中生成并提交对应的 Aerich 迁移到 `migrations/models/`。不得依赖本地自动创建的数据库或未提交的迁移状态。
 
-## Commit & Pull Request Guidelines
-Use English Conventional Commit messages with an emoji prefix. Preferred format is `<emoji> <type>(<scope>): <imperative summary>`, for example `🍒 feat(core): add bootstrap runtime`, `♻️ refactor(auth): simplify session flow`, and `📦 build(deps): update vite vendor split`.
+React 代码使用 ES modules、函数式组件、2 空格缩进，现有文件不写分号。组件与页面文件夹使用 `PascalCase`（如 `UserManagement/`），hooks 与工具函数使用 `camelCase`，文件夹聚合相关代码时以 `index.jsx` 作为功能入口文件。
 
-Keep the `type` lowercase, make the `scope` short and lowercase when used, and write the summary in English imperative mood.
+## 测试指南
+自动化覆盖率目前较低：未配置前端测试运行器或覆盖率阈值。后端测试添加在 `app/tests/test_*.py`，保持确定性，并以 pytest 兼容风格编写，确保可通过 `uv run python -m pytest app/tests` 运行。涉及 schema 变更时，须验证生成的迁移，并在发起 PR 前至少对本地数据库执行一次 `uv run python -m app db upgrade`。UI 改动至少运行 `pnpm lint` 与 `pnpm build`。
 
-PRs should explain the change, note any migration or `.env` impact, link related issues, and include screenshots for UI updates. Review generated migrations before committing them, and prefer adding a new migration over rewriting migration history that may already have been applied elsewhere.
+Mock 策略：service 与 repository 已由容器 Singleton 提供，测试中优先使用 `patch.object(container.xxx_service().依赖属性, ...)`，保证与被测代码使用同一实例；不要 patch 单例字符串路径。
 
-## Security & Configuration Tips
-Copy `.env.example` to `.env` for local setup. Do not commit secrets, local database files, or temporary caches. Commit Aerich migration files, but keep local SQLite database artifacts such as `db.sqlite3` out of version control. The initial admin account is controlled by `INITIAL_ADMIN_USERNAME` and `INITIAL_ADMIN_PASSWORD`.
+## 提交与 Pull Request 指南
+提交信息使用带 emoji 前缀的英文 Conventional Commit 格式。推荐格式为 `<emoji> <type>(<scope>): <imperative summary>`，例如 `🍒 feat(core): add bootstrap runtime`、`♻️ refactor(auth): simplify session flow`、`📦 build(deps): update vite vendor split`。
 
-When using the `agent-browser` skill for page-level reproduction, read the login credentials from `.env` first. In this workspace, the local default initial admin credentials are `admin` / `Admin@123` unless `.env` has been changed. If `INITIAL_ADMIN_PASSWORD` is left blank, first bootstrap generates a one-time password that should be rotated outside development.
+`type` 保持小写，`scope` 尽量简短且小写，摘要使用英文祈使语气。
+
+PR 应说明变更内容，注明迁移或 `.env` 影响，关联相关 issue，UI 更新需附截图。提交前审查生成的迁移；优先新增迁移而非重写可能已在其他环境应用的迁移历史。
+
+## 安全与配置提示
+本地环境将 `.env.example` 复制为 `.env`。不要提交密钥、本地数据库文件或临时缓存。Aerich 迁移文件需要提交，但 `db.sqlite3` 等本地 SQLite 数据库产物不得纳入版本控制。初始管理员账号由 `INITIAL_ADMIN_USERNAME` 与 `INITIAL_ADMIN_PASSWORD` 控制。
+
+使用 `agent-browser` skill 做页面级复现时，先从 `.env` 读取登录凭据。本工作区的本地默认初始管理员凭据为 `admin` / `Admin@123`（除非 `.env` 已修改）。若 `INITIAL_ADMIN_PASSWORD` 留空，首次 bootstrap 会生成一次性密码，应在开发环境之外轮换。

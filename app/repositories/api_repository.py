@@ -58,7 +58,7 @@ class ApiRepository(BaseRepository[Api, ApiCreate, ApiUpdate]):
         for route in route_definitions:
             existing = existing_map.get((route.method, route.path))
             if existing:
-                existing.update_from_dict(
+                await existing.update_from_dict(
                     {
                         "method": route.method,
                         "path": route.path,
