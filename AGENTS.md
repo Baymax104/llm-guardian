@@ -43,6 +43,27 @@ React 代码使用 ES modules、函数式组件、2 空格缩进，现有文件�
 
 Mock 策略：service 与 repository 已由容器 Singleton 提供，测试中优先使用 `patch.object(container.xxx_service().依赖属性, ...)`，保证与被测代码使用同一实例；不要 patch 单例字符串路径。
 
+### 单元测试与接口测试的职责边界
+- `app/tests/` 单元测试只验证单元级行为（service 方法、schema 校验、工具函数等），通过 `patch.object` mock 掉数据库与外部依赖，**不得在单元测试中启动服务、发真实 HTTP 请求做完整接口测试**。
+- 完整接口测试（端到端 HTTP 调用、请求/响应契约、鉴权链路、多接口业务流程）统一使用 Apifox 管理，不要向 pytest 中添加 TestClient/httpx 集成测试。
+
+### Apifox 接口测试规范
+本项目接口测试统一托管在 Apifox（项目 ID `8788214`，环境「本地开发」ID `48743747`，base-url `http://localhost:9999`），通过 apifox-cli 操作：
+
+- OpenAPI spec 导出（无需启动服务）：
+  ```bash
+  uv run python -c "from app.application import create_app; import json; print(json.dumps(create_app().openapi()))" > openapi.json
+  ```
+  导出后走质量门禁（paths/operations/schemas/requestBody 覆盖率）再 `apifox import --project 8788214 --format openapi --file openapi.json`。
+- 新增/修改接口后，应同步刷新 Apifox 接口定义（重新导出导入），保持与代码一致。
+- 测试用例创建走标准写入流程：`apifox cli-schema get test-case-create` → 构造 JSON（**必须带 categoryId**，否则客户端不显示；requestBody 用 `data` 字段传 JSON 字符串，非 `rawData`）→ `apifox cli-schema validate test-case-create --file x.json` → `apifox test-case create`。
+- 运行接口测试（`--test-case` 必须显式传值，不能省略参数名）：
+  ```bash
+  uv run python -m app serve   # 先起后端（另一终端或后台）
+  apifox run --test-case <id> --project 8788214 --environment 48743747 --reporters cli,json --out-dir apifox-reports
+  ```
+- 测试完毕终止后端时，必须杀整棵进程树：`taskkill //PID <pid> //F //T`，并验证子进程消失、端口不再 LISTENING。
+
 ## 提交与 Pull Request 指南
 提交信息使用带 emoji 前缀的英文 Conventional Commit 格式。推荐格式为 `<emoji> <type>(<scope>): <imperative summary>`，例如 `🍒 feat(core): add bootstrap runtime`、`♻️ refactor(auth): simplify session flow`、`📦 build(deps): update vite vendor split`。
 
