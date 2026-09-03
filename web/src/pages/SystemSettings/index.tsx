@@ -724,17 +724,17 @@ const SystemSettings = () => {
                       <CardContent>
                         <FieldGroup className="grid gap-4">
                           <Field data-invalid={Boolean(applicationErrors.app_title)}>
-                            <FieldLabel htmlFor="system-app-title" required>APP_TITLE</FieldLabel>
+                            <FieldLabel htmlFor="system-app-title" required>应用标题</FieldLabel>
                             <Input id="system-app-title" value={applicationValues.app_title} onChange={(event) => updateApplicationField('app_title', event.target.value)} aria-invalid={Boolean(applicationErrors.app_title)} />
                             <FieldError>{applicationErrors.app_title}</FieldError>
                           </Field>
                           <Field data-invalid={Boolean(applicationErrors.project_name)}>
-                            <FieldLabel htmlFor="system-project-name" required>PROJECT_NAME</FieldLabel>
+                            <FieldLabel htmlFor="system-project-name" required>项目名称</FieldLabel>
                             <Input id="system-project-name" value={applicationValues.project_name} onChange={(event) => updateApplicationField('project_name', event.target.value)} aria-invalid={Boolean(applicationErrors.project_name)} />
                             <FieldError>{applicationErrors.project_name}</FieldError>
                           </Field>
                           <Field data-invalid={Boolean(applicationErrors.app_description)}>
-                            <FieldLabel htmlFor="system-app-description" required>APP_DESCRIPTION</FieldLabel>
+                            <FieldLabel htmlFor="system-app-description" required>应用描述</FieldLabel>
                             <Textarea id="system-app-description" value={applicationValues.app_description} onChange={(event) => updateApplicationField('app_description', event.target.value)} aria-invalid={Boolean(applicationErrors.app_description)} />
                             <FieldError>{applicationErrors.app_description}</FieldError>
                           </Field>
@@ -944,17 +944,17 @@ const SystemSettings = () => {
                       <CardContent>
                         <FieldGroup className="grid gap-4">
                           <Field data-invalid={Boolean(loggingErrors.log_retention_days)}>
-                            <FieldLabel htmlFor="log-retention-days" required>LOG_RETENTION_DAYS</FieldLabel>
+                            <FieldLabel htmlFor="log-retention-days" required>日志保留天数</FieldLabel>
                             <Input id="log-retention-days" type="number" min="1" value={loggingValues.log_retention_days} onChange={(event) => updateLoggingField('log_retention_days', event.target.value)} aria-invalid={Boolean(loggingErrors.log_retention_days)} />
                             <FieldError>{loggingErrors.log_retention_days}</FieldError>
                           </Field>
                           <Field data-invalid={Boolean(loggingErrors.log_rotation)}>
-                            <FieldLabel htmlFor="log-rotation" required>LOG_ROTATION</FieldLabel>
+                            <FieldLabel htmlFor="log-rotation" required>日志轮转周期</FieldLabel>
                             <Input id="log-rotation" value={loggingValues.log_rotation} onChange={(event) => updateLoggingField('log_rotation', event.target.value)} aria-invalid={Boolean(loggingErrors.log_rotation)} />
                             <FieldError>{loggingErrors.log_rotation}</FieldError>
                           </Field>
                           <Field data-invalid={Boolean(loggingErrors.log_max_file_size)}>
-                            <FieldLabel htmlFor="log-max-file-size" required>LOG_MAX_FILE_SIZE</FieldLabel>
+                            <FieldLabel htmlFor="log-max-file-size" required>单文件大小上限</FieldLabel>
                             <Input id="log-max-file-size" value={loggingValues.log_max_file_size} onChange={(event) => updateLoggingField('log_max_file_size', event.target.value)} aria-invalid={Boolean(loggingErrors.log_max_file_size)} />
                             <FieldError>{loggingErrors.log_max_file_size}</FieldError>
                           </Field>
