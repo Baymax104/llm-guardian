@@ -2,7 +2,7 @@ import unittest
 
 from starlette.responses import Response
 
-from app.api.v1.base.base import build_public_token_payload, clear_refresh_token_cookie, set_refresh_token_cookie
+from app.api.v1.base.auth import build_public_token_payload, clear_refresh_token_cookie, set_refresh_token_cookie
 
 
 class AuthCookieSecurityTestCase(unittest.TestCase):
