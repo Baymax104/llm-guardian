@@ -32,7 +32,7 @@ RUN python -m pip install --upgrade pip \
 
 COPY --from=frontend-builder /build/web/dist ./web/dist
 
-RUN mkdir -p /app/storage /app/app/logs
+RUN mkdir -p /app/storage /app/logs
 
 EXPOSE 9999
 
