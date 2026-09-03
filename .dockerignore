@@ -8,7 +8,7 @@ venv
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-app/logs/
+logs/
 storage/
 db.sqlite3
 web/node_modules

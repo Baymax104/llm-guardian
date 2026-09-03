@@ -53,7 +53,7 @@ class Settings(BaseSettings):
 
     # Path settings.
     BASE_DIR: Path = Field(default_factory=get_root_path, description="项目根目录")
-    LOGS_ROOT: str = Field(default="app/logs", description="日志目录")
+    LOGS_ROOT: str = Field(default="logs", description="日志目录")
     LOG_ENABLE_ACCESS_LOG: bool = Field(default=True, description="是否启用访问日志（装配期生效）")
     LOCAL_UPLOAD_DIR: str = Field(default="uploads", description="本地上传目录（静态配置，修改需重启）")
     OSS_UPLOAD_DIR: str = Field(default="uploads", description="OSS 上传目录（静态配置，修改需重启）")
