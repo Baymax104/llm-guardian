@@ -15,11 +15,11 @@ from typing import Optional
 import jwt
 from fastapi import Request, Security
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from tortoise.expressions import F
 
 from app.core.exceptions import AuthenticationError, AuthorizationError, RateLimitError
-from app.models import RateLimitBucket, User
+from app.models import User
 from app.repositories.api_repository import ApiRepository
+from app.repositories.rate_limit_repository import RateLimitRepository
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.runtime_config import RuntimeConfig
@@ -34,13 +34,19 @@ _BEARER_SCHEME = HTTPBearer(auto_error=False)
 class AuthControl:
     """认证控制器（白名单 / 限流 / JWT 校验）。"""
 
-    def __init__(self, runtime_config: RuntimeConfig, user_repository: UserRepository) -> None:
+    def __init__(
+        self,
+        runtime_config: RuntimeConfig,
+        user_repository: UserRepository,
+        rate_limit_repository: RateLimitRepository,
+    ) -> None:
         self.runtime_config = runtime_config
         self.user_repository = user_repository
+        self.rate_limit_repository = rate_limit_repository
 
     async def _clear_expired_data(self, current_time: int) -> None:
         """Clear expired rate-limit data."""
-        await RateLimitBucket.filter(expires_at__lt=current_time).delete()
+        await self.rate_limit_repository.clear_expired(current_time)
 
     async def enforce_rate_limit(self, key: str) -> None:
         """
@@ -58,13 +64,12 @@ class AuthControl:
         bucket_key = f"{key}:{bucket}"
         expires_at = (bucket + 2) * time_window
 
-        entry, created = await RateLimitBucket.get_or_create(
-            bucket_key=bucket_key,
+        entry, created = await self.rate_limit_repository.get_or_create_bucket(
+            bucket_key,
             defaults={"count": 1, "expires_at": expires_at},
         )
         if not created:
-            await RateLimitBucket.filter(id=entry.id).update(count=F("count") + 1, expires_at=expires_at)
-            entry = await RateLimitBucket.get(id=entry.id)
+            entry = await self.rate_limit_repository.increment_and_refresh(entry.id, expires_at)
 
         if entry.count > max_requests:
             raise RateLimitError("请求过于频繁，请稍后再试")

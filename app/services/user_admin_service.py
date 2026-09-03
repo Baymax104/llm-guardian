@@ -12,7 +12,8 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.users import ResetPasswordRequest, UserCreate, UserUpdate
 from app.services.admin_permission_service import AdminPermissionService
 from app.services.auth_service import USER_RESPONSE_EXCLUDED_FIELDS
-from app.utils.password import get_password_hash, validate_password_strength, verify_password
+from app.services.password_service import PasswordPolicyService
+from app.utils.password import get_password_hash, verify_password
 
 
 class UserAdminService:
@@ -21,10 +22,12 @@ class UserAdminService:
         user_repository: UserRepository,
         role_repository: RoleRepository,
         admin_permission_service: AdminPermissionService,
+        password_policy_service: PasswordPolicyService,
     ) -> None:
         self.user_repository = user_repository
         self.role_repository = role_repository
         self.admin_permission_service = admin_permission_service
+        self.password_policy_service = password_policy_service
 
     def build_search_query(
         self,
@@ -83,7 +86,7 @@ class UserAdminService:
         if existing_username_user:
             raise ValidationError("该用户名已被使用")
 
-        is_valid, message = validate_password_strength(user_in.password)
+        is_valid, message = self.password_policy_service.validate_password_strength(user_in.password)
         if not is_valid:
             raise ValidationError(f"密码强度不足: {message}")
 
@@ -174,7 +177,7 @@ class UserAdminService:
         if verify_password(payload.new_password, user_obj.password):
             raise ValidationError("新密码不能与当前密码相同")
 
-        is_valid, message = validate_password_strength(payload.new_password)
+        is_valid, message = self.password_policy_service.validate_password_strength(payload.new_password)
         if not is_valid:
             raise ValidationError(f"密码强度不足: {message}")
 

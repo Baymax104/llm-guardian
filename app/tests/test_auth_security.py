@@ -8,14 +8,22 @@ from fastapi import FastAPI
 from fastapi.responses import Response
 from starlette.requests import Request
 
-from app.core.container import container
-from app.core.dependency import auth_control, permission_control
+from app.core.container import Container
 from app.core.exceptions import AuthenticationError, AuthorizationError
+from app.core.audit_capture import (
+    build_request_log,
+    collect_request_args,
+    extract_response_body,
+    redact_sensitive_data,
+)
 from app.core.middlewares import HttpAuditLogMiddleware
 from app.settings import settings
 from app.utils.jwt_utils import JWT_TOKEN_AUDIENCE, JWT_TOKEN_ISSUER, create_access_token, create_refresh_token
 
+container = Container()
 auth_service = container.auth_service()
+auth_control = container.auth_control()
+permission_control = container.permission_control()
 
 
 class DummyUser:
@@ -295,7 +303,6 @@ class AuthControlSecurityTestCase(unittest.IsolatedAsyncioTestCase):
 
 class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):
     def test_sensitive_fields_are_redacted(self) -> None:
-        middleware = HttpAuditLogMiddleware(app=None, methods=["POST"], exclude_paths=[])
         payload = {
             "old_password": "OldPass1!",
             "new_password": "NewPass1!",
@@ -304,7 +311,7 @@ class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):
         }
 
         self.assertEqual(
-            middleware.redact_sensitive_data(payload),
+            redact_sensitive_data(payload),
             {
                 "old_password": "***REDACTED***",
                 "new_password": "***REDACTED***",
@@ -330,10 +337,9 @@ class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):
             "client": ("127.0.0.1", 12345),
         }
         request = Request(scope, receive)
-        middleware = HttpAuditLogMiddleware(app=None, methods=["POST"], exclude_paths=[])
 
-        parsed_args = __import__("asyncio").run(middleware.get_request_args(request))
-        redacted_args = middleware.redact_sensitive_data(parsed_args)
+        parsed_args = __import__("asyncio").run(collect_request_args(request))
+        redacted_args = redact_sensitive_data(parsed_args)
 
         self.assertEqual(redacted_args["old_password"], "***REDACTED***")
         self.assertEqual(redacted_args["new_password"], "***REDACTED***")
@@ -347,9 +353,8 @@ class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):
 
         request = make_route_request(path="/healthz")
         request.scope["app"] = app
-        middleware = HttpAuditLogMiddleware(app=app, methods=["GET"], exclude_paths=[])
 
-        data = __import__("asyncio").run(middleware.get_request_log(request, Response(status_code=200)))
+        data = __import__("asyncio").run(build_request_log(request, Response(status_code=200)))
 
         self.assertEqual(data["summary"], "健康检查")
 
@@ -362,18 +367,15 @@ class AuditLogMiddlewareSecurityTestCase(unittest.TestCase):
 
         request = make_route_request(path="/missing-summary")
         request.scope["app"] = app
-        middleware = HttpAuditLogMiddleware(app=app, methods=["GET"], exclude_paths=[])
 
         with self.assertRaisesRegex(ValueError, "must declare summary"):
-            __import__("asyncio").run(middleware.get_request_log(request, Response(status_code=200)))
+            __import__("asyncio").run(build_request_log(request, Response(status_code=200)))
 
     def test_streaming_response_bodies_are_skipped(self) -> None:
         class StreamingResponseStub:
             headers = {"content-type": "text/plain"}
 
-        middleware = HttpAuditLogMiddleware(app=None, methods=["GET"], exclude_paths=[])
-
-        data = __import__("asyncio").run(middleware.get_response_body(make_request(), StreamingResponseStub()))
+        data = __import__("asyncio").run(extract_response_body(StreamingResponseStub()))
 
         self.assertEqual(data, {"truncated": True, "message": "Streaming response skipped"})
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from tortoise.expressions import Q
 
-from app.core.navigation import (
+from app.services.navigation import (
     find_unknown_menu_paths,
     get_assignable_menu_tree,
     normalize_menu_paths,

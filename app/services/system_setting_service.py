@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
-
-from app.models import RateLimitBucket
+from app.repositories.rate_limit_repository import RateLimitRepository
 from app.repositories.system_setting_repository import SystemSettingRepository
 from app.schemas.runtime_config import (
     ApplicationRuntimeSettings,
@@ -41,9 +39,15 @@ class SystemSettingService:
     STORAGE_SETTING_KEY = "storage_config"
     STORAGE_SETTING_DESCRIPTION = "存储配置"
 
-    def __init__(self, system_setting_repository: SystemSettingRepository, runtime_config: RuntimeConfig) -> None:
+    def __init__(
+        self,
+        system_setting_repository: SystemSettingRepository,
+        runtime_config: RuntimeConfig,
+        rate_limit_repository: RateLimitRepository,
+    ) -> None:
         self.system_setting_repository = system_setting_repository
         self.runtime_config = runtime_config
+        self.rate_limit_repository = rate_limit_repository
 
     # ------------------------------------------------------------------
     # 默认 payload（出厂默认唯一来源 = RuntimeConfig 子模型 Field default）
@@ -145,17 +149,12 @@ class SystemSettingService:
                 )
 
     # ------------------------------------------------------------------
-    # App 元数据（FastAPI title/description 热更）
+    # App 元数据（数据由装配层应用到 FastAPI 实例，见 core/app_metadata.py）
     # ------------------------------------------------------------------
 
-    def apply_app_metadata(self, app: FastAPI | None = None) -> None:
-        if app is None:
-            return
-
-        application = self.runtime_config.application
-        app.title = application.app_title
-        app.description = application.app_description
-        app.openapi_schema = None
+    def get_app_metadata(self) -> ApplicationRuntimeSettings:
+        """Return the runtime application metadata (title/description source)."""
+        return self.runtime_config.application
 
     # ------------------------------------------------------------------
     # 读路径（管理端展示 = DB 值 + 出厂默认 merge）
@@ -181,7 +180,7 @@ class SystemSettingService:
     # 写路径（原子写：DB 成功 → 替换引用 → refresh 钩子；DB 失败内存不动）
     # ------------------------------------------------------------------
 
-    async def update_application_settings(self, payload: ApplicationSettingsUpdate, *, app: FastAPI | None = None) -> dict:
+    async def update_application_settings(self, payload: ApplicationSettingsUpdate) -> dict:
         normalized_payload = payload.model_dump()
         await self.system_setting_repository.set_value(
             key=self.APPLICATION_SETTING_KEY,
@@ -189,7 +188,6 @@ class SystemSettingService:
             description=self.APPLICATION_SETTING_DESCRIPTION,
         )
         self.runtime_config.application = ApplicationRuntimeSettings(**normalized_payload)
-        self.apply_app_metadata(app)
         return await self.get_application_settings()
 
     async def update_logging_settings(self, payload: LoggingSettingsUpdate) -> dict:
@@ -212,7 +210,7 @@ class SystemSettingService:
         )
         self.runtime_config.security = SecurityRuntimeSettings(**normalized_payload)
         # 安全配置变更后清空限流桶（沿用原 AuthControl.initialize 语义）。
-        await RateLimitBucket.all().delete()
+        await self.rate_limit_repository.clear_all()
         return await self.get_security_settings()
 
     async def update_storage_settings(self, payload: StorageSettingsUpdate) -> dict:
