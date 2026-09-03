@@ -1,32 +1,29 @@
+"""Project operations entrypoint and command dispatcher.
+
+``serve`` starts the ASGI server (Grianian target ``app.asgi:app``); the
+database/bootstrap commands delegate to ``app.bootstrap.operations``. This
+module stays a pure dispatcher: no container or database handling here.
+"""
+
 from __future__ import annotations
 
 import argparse
 import asyncio
 import platform
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Sequence
 
 from granian import Granian
 
-from app.core.bootstrap import bootstrap_database, refresh_api_metadata, seed_base_data, sync_default_role_permissions
-from app.core.container import Container
-from app.core.db_runtime import DatabaseRuntime
+from app.bootstrap.operations import (
+    bootstrap_application_data,
+    run_with_database_context,
+    seed_application_data,
+    sync_api_metadata,
+)
+from app.bootstrap.seeding import bootstrap_database
 from app.settings import settings
 from app.settings.reload_config import RELOAD_CONFIG
 from app.utils.log_control import init_logging, logger
-
-
-AsyncOperation = Callable[[], Awaitable[None]]
-
-
-async def run_with_database_context(operation: AsyncOperation) -> None:
-    runtime = DatabaseRuntime()
-    await runtime.initialize()
-
-    try:
-        async with runtime.activate():
-            await operation()
-    finally:
-        await runtime.close()
 
 
 def serve() -> None:
@@ -73,26 +70,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("bootstrap", help="Apply migrations, seed baseline data, and refresh API catalog")
     return parser
-
-
-async def seed_application_data() -> None:
-    # CLI runtime owns its own container; never shared with server/tests.
-    container = Container()
-    await seed_base_data(container)
-    await sync_default_role_permissions()
-    await container.system_setting_service().ensure_defaults()
-
-
-async def bootstrap_application_data() -> None:
-    container = Container()
-    await seed_base_data(container)
-    await refresh_api_metadata(container)
-    await sync_default_role_permissions()
-    await container.system_setting_service().ensure_defaults()
-
-
-async def sync_api_metadata() -> None:
-    await refresh_api_metadata(Container())
 
 
 async def execute_async_command(args: argparse.Namespace) -> int:

@@ -1,3 +1,11 @@
+"""Bootstrap orchestration for CLI seeding commands.
+
+Every ``init_*`` / ``sync_*`` function declares its concrete dependencies in
+the signature (no container access inside). ``seed_base_data`` is the only
+composition root that touches the container, resolving dependencies once and
+distributing them.
+"""
+
 from __future__ import annotations
 
 import asyncio
@@ -9,8 +17,12 @@ from tortoise import Tortoise
 
 from app.api.catalog import build_api_catalog_route_definitions
 from app.core.container import Container
+from app.repositories.api_repository import ApiRepository
+from app.repositories.role_repository import RoleRepository
+from app.repositories.user_repository import UserRepository
+from app.services.api_admin_service import ApiAdminService
 from app.services.navigation import get_default_role_menu_paths
-from app.models import Api, Role, User
+from app.services.password_service import PasswordPolicyService
 from app.settings import settings
 from app.utils.log_control import logger
 from app.utils.password import generate_bootstrap_admin_password, get_password_hash
@@ -40,26 +52,29 @@ async def bootstrap_database() -> None:
         else:
             logger.info("Database migrations are already up to date")
     finally:
-        await command.close()
+        await command.aclose()
 
 
-async def init_superuser(container: Container) -> User | None:
-    if await container.user_repository().exists_any():
-        return None
+async def init_superuser(
+    user_repository: UserRepository,
+    password_policy_service: PasswordPolicyService,
+) -> None:
+    if await user_repository.exists_any():
+        return
 
     initial_password = settings.INITIAL_ADMIN_PASSWORD.strip()
     generated_password: str | None = None
 
     if initial_password:
-        is_valid, message = container.password_policy_service().validate_password_strength(initial_password)
+        is_valid, message = password_policy_service.validate_password_strength(initial_password)
         if not is_valid:
             raise RuntimeError(f"INITIAL_ADMIN_PASSWORD does not satisfy the password policy: {message}")
     else:
         initial_password = generate_bootstrap_admin_password()
         generated_password = initial_password
 
-    admin_user, created = await User.get_or_create(
-        username=settings.INITIAL_ADMIN_USERNAME,
+    admin_user, created = await user_repository.get_or_create_superuser(
+        settings.INITIAL_ADMIN_USERNAME,
         defaults={
             "email": settings.INITIAL_ADMIN_EMAIL,
             "nickname": settings.INITIAL_ADMIN_NICKNAME,
@@ -70,12 +85,11 @@ async def init_superuser(container: Container) -> User | None:
         },
     )
     if not created:
-        return None
+        return
 
     logger.info(f"Initialized admin account: {admin_user.username}")
     if generated_password is not None:
         emit_bootstrap_admin_password(admin_user.username, generated_password)
-    return admin_user
 
 
 def emit_bootstrap_admin_password(username: str, password: str) -> None:
@@ -101,60 +115,63 @@ def emit_bootstrap_admin_password(username: str, password: str) -> None:
     )
 
 
-async def init_roles(container: Container) -> tuple[Role | None, Role | None]:
-    if await container.role_repository().exists_any():
-        return None, None
+async def init_roles(role_repository: RoleRepository) -> None:
+    if await role_repository.exists_any():
+        return
 
-    admin_role = await Role.create(
-        name="管理员",
-        desc="管理员角色",
-        menu_paths=get_default_role_menu_paths("管理员"),
-        api_ids=[],
+    await role_repository.create(
+        {
+            "name": "管理员",
+            "desc": "管理员角色",
+            "menu_paths": get_default_role_menu_paths("管理员"),
+            "api_ids": [],
+        }
     )
-    user_role = await Role.create(
-        name="普通用户",
-        desc="普通用户角色",
-        menu_paths=get_default_role_menu_paths("普通用户"),
-        api_ids=[],
+    await role_repository.create(
+        {
+            "name": "普通用户",
+            "desc": "普通用户角色",
+            "menu_paths": get_default_role_menu_paths("普通用户"),
+            "api_ids": [],
+        }
     )
     logger.info("Initialized default roles")
-    return admin_role, user_role
 
 
-async def init_user_roles() -> None:
+async def init_user_roles(user_repository: UserRepository, role_repository: RoleRepository) -> None:
     """Ensure the superuser has the default administrator role."""
-    admin_role = await Role.filter(name="管理员").first()
+    admin_role = await role_repository.get_by_name("管理员")
     if not admin_role:
         logger.warning("Administrator role not found; skipping role assignment")
         return
 
-    admin_user = await User.filter(username=settings.INITIAL_ADMIN_USERNAME, is_superuser=True).first()
-    if not admin_user:
+    admin_user = await user_repository.get_by_username(settings.INITIAL_ADMIN_USERNAME)
+    if not admin_user or not admin_user.is_superuser:
         logger.warning("Superuser not found; skipping role assignment")
         return
 
-    user_roles = await admin_user.roles.all()
+    user_roles = await user_repository.list_user_roles(admin_user)
     admin_role_assigned = any(role.name == "管理员" for role in user_roles)
     if admin_role_assigned:
         return
 
-    await admin_user.roles.add(admin_role)
+    await user_repository.add_role(admin_user, admin_role)
     logger.info("Assigned administrator role to superuser")
 
 
-async def refresh_api_metadata(container: Container) -> None:
+async def refresh_api_metadata(api_admin_service: ApiAdminService) -> None:
     await ensure_database_connection()
-    await container.api_admin_service().refresh_api_catalog(build_api_catalog_route_definitions())
+    await api_admin_service.refresh_api_catalog(build_api_catalog_route_definitions())
     logger.info("API metadata refreshed")
 
 
-async def sync_default_role_permissions() -> None:
+async def sync_default_role_permissions(role_repository: RoleRepository, api_repository: ApiRepository) -> None:
     await ensure_database_connection()
     built_in_roles = {
-        "管理员": await Role.filter(name="管理员").first(),
-        "普通用户": await Role.filter(name="普通用户").first(),
+        "管理员": await role_repository.get_by_name("管理员"),
+        "普通用户": await role_repository.get_by_name("普通用户"),
     }
-    all_api_ids = list(await Api.all().values_list("id", flat=True))
+    all_api_ids = await api_repository.list_all_ids()
 
     for role_name, role in built_in_roles.items():
         if not role:
@@ -178,12 +195,13 @@ async def sync_default_role_permissions() -> None:
 
         if updated_fields:
             updated_fields.append("updated_at")
-            await role.save(update_fields=updated_fields)
+            await role_repository.save_update_fields(role, updated_fields)
             logger.info(f"Initialized default role permissions: {role_name}")
 
 
 async def seed_base_data(container: Container) -> None:
+    """Composition root: resolve dependencies once, distribute to init_* functions."""
     await ensure_database_connection()
-    await init_roles(container)
-    await init_superuser(container)
-    await init_user_roles()
+    await init_roles(container.role_repository())
+    await init_superuser(container.user_repository(), container.password_policy_service())
+    await init_user_roles(container.user_repository(), container.role_repository())

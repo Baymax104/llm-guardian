@@ -61,3 +61,19 @@ class UserRepository(BaseRepository[User, UserCreate, UserUpdate]):
 
         for role_id in role_ids:
             await user.roles.add(role_map[role_id])
+
+    # ------------------------------------------------------------------
+    # Bootstrap primitives (append-semantics M2M, get_or_create seeding)
+    # ------------------------------------------------------------------
+
+    async def get_or_create_superuser(self, username: str, defaults: dict) -> tuple[User, bool]:
+        """Return the superuser account for ``username``, creating it when missing."""
+        return await self.model.get_or_create(username=username, defaults=defaults)
+
+    async def list_user_roles(self, user: User) -> list[Role]:
+        """Return all roles currently assigned to the user."""
+        return list(await user.roles.all())
+
+    async def add_role(self, user: User, role: Role) -> None:
+        """Append a single role to the user, keeping existing assignments (unlike assign_roles)."""
+        await user.roles.add(role)

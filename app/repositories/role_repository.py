@@ -76,3 +76,7 @@ class RoleRepository(BaseRepository[Role, RoleCreate, RoleUpdate]):
             "menu_paths": sorted(menu_paths),
             "api_ids": sorted(api_ids),
         }
+
+    async def save_update_fields(self, role: Role, fields: list[str]) -> None:
+        """Persist specific fields of an existing role instance (bootstrap partial save)."""
+        await role.save(update_fields=fields)

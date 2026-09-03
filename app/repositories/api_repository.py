@@ -140,3 +140,7 @@ class ApiRepository(BaseRepository[Api, ApiCreate, ApiUpdate]):
             )
 
         return definitions
+
+    async def list_all_ids(self) -> list[int]:
+        """Return every API catalog id (bootstrap admin-role permission sync)."""
+        return list(await self.model.all().values_list("id", flat=True))
