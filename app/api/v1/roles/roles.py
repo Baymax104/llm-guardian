@@ -4,7 +4,8 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Query
 
 from app.core.container import Container
-from app.core.dependency import CurrentUser
+from app.core.dependency import get_current_user
+from app.models import User
 from app.schemas.base import Success, SuccessExtra
 from app.schemas.roles import RoleCreate, RoleUpdate
 from app.services.role_admin_service import RoleAdminService
@@ -44,7 +45,7 @@ async def get_permission_options(
 @inject
 async def create_role(
     role_in: RoleCreate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     role_admin_service: Annotated[RoleAdminService, Depends(Provide[Container.role_admin_service])],
 ):
     await role_admin_service.create_role(role_in, actor=current_user)
@@ -55,7 +56,7 @@ async def create_role(
 @inject
 async def update_role(
     role_in: RoleUpdate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     role_admin_service: Annotated[RoleAdminService, Depends(Provide[Container.role_admin_service])],
 ):
     await role_admin_service.update_role(role_in, actor=current_user)
@@ -65,7 +66,7 @@ async def update_role(
 @router.delete("/delete", summary="删除角色")
 @inject
 async def delete_role(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     role_admin_service: Annotated[RoleAdminService, Depends(Provide[Container.role_admin_service])],
     role_id: int = Query(..., description="角色ID"),
 ):

@@ -4,7 +4,8 @@ from dependency_injector.wiring import Provide, inject
 from fastapi import APIRouter, Depends, Query
 
 from app.core.container import Container
-from app.core.dependency import CurrentUser
+from app.core.dependency import get_current_user
+from app.models import User
 from app.schemas.base import Success, SuccessExtra
 from app.schemas.users import ResetPasswordRequest, UserCreate, UserUpdate
 from app.services.user_admin_service import UserAdminService
@@ -45,7 +46,7 @@ async def get_user(
 @inject
 async def create_user(
     user_in: UserCreate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
 ):
     await user_admin_service.create_user(user_in, actor=current_user)
@@ -56,7 +57,7 @@ async def create_user(
 @inject
 async def update_user(
     user_in: UserUpdate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
 ):
     await user_admin_service.update_user(user_in, actor=current_user)
@@ -66,7 +67,7 @@ async def update_user(
 @router.delete("/delete", summary="删除用户")
 @inject
 async def delete_user(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
     user_id: int = Query(..., description="用户ID"),
 ):
@@ -78,7 +79,7 @@ async def delete_user(
 @inject
 async def reset_password(
     payload: ResetPasswordRequest,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     user_admin_service: Annotated[UserAdminService, Depends(Provide[Container.user_admin_service])],
 ):
     await user_admin_service.reset_user_password(payload, actor=current_user)

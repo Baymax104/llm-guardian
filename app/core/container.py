@@ -1,8 +1,10 @@
 """Dependency injection container for repositories and services.
 
-All repository/service instances are created and managed here. Modules must
-resolve instances from this container instead of instantiating classes or
-importing module-level singletons.
+The container class is intentionally free of a module-level instance: each
+runtime (server ``create_app()``, CLI commands, test modules) instantiates
+its own ``Container()`` so lifecycles stay isolated. Wiring is declared on
+the class via ``wiring_config`` and executed explicitly by the server
+runtime only (``container.wire()`` in ``create_app``).
 """
 
 from __future__ import annotations
@@ -11,13 +13,18 @@ from dependency_injector import containers, providers
 
 from app.core.auth import AuthControl, PermissionControl
 from app.repositories.api_repository import ApiRepository
+from app.repositories.audit_log_repository import AuditLogRepository
+from app.repositories.rate_limit_repository import RateLimitRepository
 from app.repositories.role_repository import RoleRepository
 from app.repositories.system_setting_repository import SystemSettingRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.runtime_config import RuntimeConfig
 from app.services.admin_permission_service import AdminPermissionService
 from app.services.api_admin_service import ApiAdminService
+from app.services.audit_log_service import AuditLogService
 from app.services.auth_service import AuthService
+from app.services.overview_service import OverviewService
+from app.services.password_service import PasswordPolicyService
 from app.services.role_admin_service import RoleAdminService
 from app.services.system_setting_service import SystemSettingService
 from app.services.upload_service import UploadService
@@ -26,7 +33,27 @@ from app.services.user_admin_service import UserAdminService
 
 class Container(containers.DeclarativeContainer):
     """Application-wide providers. All wired as singletons to keep instance
-    identity stable between the container, FastAPI endpoints and tests."""
+    identity stable within one container (per runtime lifecycle)."""
+
+    # Wiring targets: route modules using Provide[...] markers. Must point to
+    # the exact .py submodule (``modules=`` does not recurse into packages).
+    # Executed only when the server runtime calls ``container.wire()``
+    # (auto_wire=False so CLI/test container instantiations never re-patch
+    # the same modules).
+    wiring_config = containers.WiringConfiguration(
+        modules=[
+            "app.api.v1.apis.apis",
+            "app.api.v1.auditlog.auditlog",
+            "app.api.v1.roles.roles",
+            "app.api.v1.system_settings.system_settings",
+            "app.api.v1.upload.upload",
+            "app.api.v1.users.users",
+            "app.api.v1.base.auth",
+            "app.api.v1.base.meta",
+            "app.api.v1.base.profile",
+        ],
+        auto_wire=False,
+    )
 
     # Runtime configuration aggregate: starts with factory defaults and is
     # populated from the database by the application lifespan.
@@ -37,12 +64,15 @@ class Container(containers.DeclarativeContainer):
     role_repository = providers.Singleton(RoleRepository)
     api_repository = providers.Singleton(ApiRepository)
     system_setting_repository = providers.Singleton(SystemSettingRepository)
+    audit_log_repository = providers.Singleton(AuditLogRepository)
+    rate_limit_repository = providers.Singleton(RateLimitRepository)
 
     # Auth / permission controls
     auth_control = providers.Singleton(
         AuthControl,
         runtime_config=runtime_config,
         user_repository=user_repository,
+        rate_limit_repository=rate_limit_repository,
     )
     permission_control = providers.Singleton(
         PermissionControl,
@@ -56,11 +86,16 @@ class Container(containers.DeclarativeContainer):
         AdminPermissionService,
         role_repository=role_repository,
     )
+    password_policy_service = providers.Singleton(
+        PasswordPolicyService,
+        runtime_config=runtime_config,
+    )
     auth_service = providers.Singleton(
         AuthService,
         user_repository=user_repository,
         role_repository=role_repository,
         api_repository=api_repository,
+        password_policy_service=password_policy_service,
     )
     api_admin_service = providers.Singleton(
         ApiAdminService,
@@ -77,16 +112,27 @@ class Container(containers.DeclarativeContainer):
         user_repository=user_repository,
         role_repository=role_repository,
         admin_permission_service=admin_permission_service,
+        password_policy_service=password_policy_service,
     )
     system_setting_service = providers.Singleton(
         SystemSettingService,
         system_setting_repository=system_setting_repository,
         runtime_config=runtime_config,
+        rate_limit_repository=rate_limit_repository,
     )
     upload_service = providers.Singleton(
         UploadService,
         system_setting_service=system_setting_service,
     )
-
-
-container = Container()
+    audit_log_service = providers.Singleton(
+        AuditLogService,
+        audit_log_repository=audit_log_repository,
+    )
+    overview_service = providers.Singleton(
+        OverviewService,
+        user_repository=user_repository,
+        role_repository=role_repository,
+        api_repository=api_repository,
+        audit_log_repository=audit_log_repository,
+        runtime_config=runtime_config,
+    )

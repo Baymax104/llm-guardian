@@ -8,13 +8,8 @@ from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api.v1.apis import apis
-from app.api.v1.base import base
-from app.api.v1.roles import roles
-from app.api.v1.system_settings import system_settings
-from app.api.v1.upload import upload
-from app.api.v1.users import users
-from app.core.container import container
+from app.core.app_metadata import apply_runtime_app_metadata
+from app.core.container import Container
 from app.core.db_runtime import DatabaseRuntime
 from app.core.init_app import make_middlewares, register_exceptions, register_routers
 from app.repositories.api_repository import ApiRepository
@@ -54,11 +49,11 @@ async def lifespan(app: FastAPI):
     try:
         await app.state.db_runtime.initialize()
         async with app.state.db_runtime.activate():
-            system_setting_service = container.system_setting_service()
+            system_setting_service = app.state.container.system_setting_service()
             logging_changed = await system_setting_service.load_runtime_config()
             if logging_changed:
                 log_manager.setup_logger(system_setting_service.runtime_config.logging, force=True)
-            system_setting_service.apply_app_metadata(app)
+            apply_runtime_app_metadata(app, system_setting_service.get_app_metadata())
             logger.info("Runtime configuration loaded from database")
         logger.info("Application startup completed")
     except Exception as exc:
@@ -83,6 +78,10 @@ def create_app() -> FastAPI:
     frontend_dist_path = get_frontend_dist_path()
     frontend_index_path = frontend_dist_path / "index.html"
 
+    # Per-runtime container: created here (never at import time) and exposed
+    # on app.state so lifespan/middlewares/Depends resolvers share it.
+    container = Container()
+
     # FastAPI metadata starts from factory defaults; the lifespan overwrites
     # it with DB-loaded runtime values via apply_app_metadata.
     default_application = container.runtime_config().application
@@ -96,12 +95,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         redirect_slashes=False,
     )
+    app.state.container = container
     register_exceptions(app)
     register_routers(app, prefix="/api")
 
-    # Wire the DI container to route modules so that Provide[...] markers
-    # in endpoint signatures resolve to container providers.
-    container.wire(modules=[apis, base, roles, system_settings, upload, users])
+    # Single wiring point: resolves Provide[...] markers in route module
+    # endpoint signatures (module list declared in Container.wiring_config).
+    container.wire()
 
     app.mount("/static", StaticFiles(directory=settings.storage_root_path, check_dir=False), name="static")
 
@@ -109,7 +109,7 @@ def create_app() -> FastAPI:
     async def health():
         return {
             "status": "ok",
-            "app": container.runtime_config().application.project_name,
+            "app": app.state.container.runtime_config().application.project_name,
             "version": settings.VERSION,
             "environment": settings.APP_ENV,
         }

@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from app.core.container import container
+from app.core.container import Container
+container = Container()
 from app.core.exceptions import AuthorizationError
 from app.schemas.roles import RoleCreate, RoleUpdate
 

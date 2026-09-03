@@ -6,7 +6,8 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import app.core.bootstrap as bootstrap
-from app.core.container import container
+from app.core.container import Container
+container = Container()
 from app.schemas.runtime_config import LoggingRuntimeSettings, SecurityRuntimeSettings
 from app.utils.password import (
     BOOTSTRAP_ADMIN_PASSWORD_CHARACTERS,
@@ -33,15 +34,15 @@ class InitSuperuserTestCase(unittest.IsolatedAsyncioTestCase):
         get_or_create_mock = AsyncMock(return_value=(created_user, True))
 
         with (
-            patch("app.core.bootstrap.user_repository.exists_any", new=AsyncMock(return_value=False)),
+            patch.object(container.user_repository(), "exists_any", new=AsyncMock(return_value=False)),
             patch.object(bootstrap.settings, "INITIAL_ADMIN_PASSWORD", ""),
             patch("app.core.bootstrap.generate_bootstrap_admin_password", return_value=generated_password),
             patch("app.core.bootstrap.get_password_hash", return_value="hashed-password") as hash_mock,
             patch("app.core.bootstrap.User.get_or_create", new=get_or_create_mock),
-            patch("app.core.bootstrap.validate_password_strength") as validate_mock,
+            patch.object(container.password_policy_service(), "validate_password_strength") as validate_mock,
             patch("app.core.bootstrap.emit_bootstrap_admin_password") as emit_mock,
         ):
-            result = await bootstrap.init_superuser()
+            result = await bootstrap.init_superuser(container)
 
         self.assertIs(result, created_user)
         validate_mock.assert_not_called()
@@ -65,18 +66,19 @@ class InitSuperuserTestCase(unittest.IsolatedAsyncioTestCase):
         get_or_create_mock = AsyncMock(return_value=(created_user, True))
 
         with (
-            patch("app.core.bootstrap.user_repository.exists_any", new=AsyncMock(return_value=False)),
+            patch.object(container.user_repository(), "exists_any", new=AsyncMock(return_value=False)),
             patch.object(bootstrap.settings, "INITIAL_ADMIN_PASSWORD", explicit_password),
             patch("app.core.bootstrap.get_password_hash", return_value="hashed-password") as hash_mock,
             patch("app.core.bootstrap.User.get_or_create", new=get_or_create_mock),
-            patch(
-                "app.core.bootstrap.validate_password_strength",
+            patch.object(
+                container.password_policy_service(),
+                "validate_password_strength",
                 return_value=(True, ""),
             ) as validate_mock,
             patch("app.core.bootstrap.generate_bootstrap_admin_password") as generator_mock,
             patch("app.core.bootstrap.emit_bootstrap_admin_password") as emit_mock,
         ):
-            result = await bootstrap.init_superuser()
+            result = await bootstrap.init_superuser(container)
 
         self.assertIs(result, created_user)
         validate_mock.assert_called_once_with(explicit_password)

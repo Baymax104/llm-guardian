@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError as PydanticValidationError
 
 import app.application as app_module
-from app.core.container import container
+from app.core.container import Container
+container = Container()
 from app.repositories.api_repository import ApiRepository
 from app.schemas.runtime_config import (
     ApplicationRuntimeSettings,
@@ -218,17 +219,17 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
                 ),
                 patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
                 ),
-                patch("app.services.system_setting_service.RateLimitBucket") as bucket_mock,
+                patch.object(system_setting_service.rate_limit_repository, "clear_all", new=AsyncMock()) as clear_all_mock,
             ):
-                bucket_mock.all.return_value.delete = AsyncMock()
                 data = await system_setting_service.update_security_settings(payload)
+
+            clear_all_mock.assert_awaited_once()
 
             self.assertEqual(saved_payload["ip_whitelist"], "127.0.0.1,192.168.1.10")
             # RuntimeConfig 引用被替换 + 限流桶清空钩子
             self.assertEqual(system_setting_service.runtime_config.security.password_min_length, 10)
             self.assertEqual(system_setting_service.runtime_config.security.rate_limit_max_requests, 120)
             self.assertEqual(system_setting_service.runtime_config.security.ip_whitelist, "127.0.0.1,192.168.1.10")
-            bucket_mock.all.return_value.delete.assert_awaited_once()
             self.assertEqual(data["ip_whitelist_items"], ["127.0.0.1", "192.168.1.10"])
         finally:
             system_setting_service.runtime_config.security = SecurityRuntimeSettings()
@@ -242,23 +243,21 @@ class UploadServiceStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_upload_to_oss_uses_local_storage_when_provider_is_local(self) -> None:
         storage_settings = {
             "provider": StorageProvider.LOCAL.value,
-            "local_upload_dir": "uploads",
-            "local_url_prefix": "/static/uploads",
             "local_full_url": "",
         }
 
         with (
             patch.object(upload_service, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
             patch.object(
-                upload_service,
-                "upload_to_local",
+                upload_service.local_backend,
+                "put",
                 new=AsyncMock(return_value="/static/uploads/image/test.png"),
-            ) as mock_upload_to_local,
+            ) as mock_local_put,
         ):
             result = await upload_service.upload_to_oss(b"binary-content", "test.png", "image")
 
         self.assertEqual(result, "/static/uploads/image/test.png")
-        mock_upload_to_local.assert_awaited_once()
+        mock_local_put.assert_awaited_once_with(b"binary-content", "test.png", "image", storage_settings)
 
     async def test_upload_to_oss_rejects_incomplete_object_storage_config(self) -> None:
         storage_settings = {
@@ -268,14 +267,11 @@ class UploadServiceStorageModeTestCase(unittest.IsolatedAsyncioTestCase):
             "oss_bucket_name": "",
             "oss_endpoint": "",
             "oss_bucket_domain": "",
-            "oss_upload_dir": "uploads",
-            "local_upload_dir": "uploads",
-            "local_url_prefix": "/static/uploads",
             "local_full_url": "",
         }
 
         with (
-            patch("app.services.upload_service.OSS_AVAILABLE", True),
+            patch("app.services.storage_backends.OSS_AVAILABLE", True),
             patch.object(upload_service, "get_storage_settings", new=AsyncMock(return_value=storage_settings)),
         ):
             with self.assertRaisesRegex(HTTPException, "对象存储配置不完整"):

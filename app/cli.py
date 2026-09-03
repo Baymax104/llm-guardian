@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from granian import Granian
 
 from app.core.bootstrap import bootstrap_database, refresh_api_metadata, seed_base_data, sync_default_role_permissions
-from app.core.container import container
+from app.core.container import Container
 from app.core.db_runtime import DatabaseRuntime
 from app.settings import settings
 from app.settings.reload_config import RELOAD_CONFIG
@@ -76,16 +76,23 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 async def seed_application_data() -> None:
-    await seed_base_data()
+    # CLI runtime owns its own container; never shared with server/tests.
+    container = Container()
+    await seed_base_data(container)
     await sync_default_role_permissions()
     await container.system_setting_service().ensure_defaults()
 
 
 async def bootstrap_application_data() -> None:
-    await seed_base_data()
-    await refresh_api_metadata()
+    container = Container()
+    await seed_base_data(container)
+    await refresh_api_metadata(container)
     await sync_default_role_permissions()
     await container.system_setting_service().ensure_defaults()
+
+
+async def sync_api_metadata() -> None:
+    await refresh_api_metadata(Container())
 
 
 async def execute_async_command(args: argparse.Namespace) -> int:
@@ -98,7 +105,7 @@ async def execute_async_command(args: argparse.Namespace) -> int:
         elif args.command == "db" and args.db_command == "seed":
             await run_with_database_context(seed_application_data)
         elif args.command == "db" and args.db_command == "sync":
-            await run_with_database_context(refresh_api_metadata)
+            await run_with_database_context(sync_api_metadata)
         elif args.command == "bootstrap":
             await bootstrap_database()
             await run_with_database_context(bootstrap_application_data)

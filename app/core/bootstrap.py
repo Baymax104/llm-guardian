@@ -8,18 +8,12 @@ from aerich import Command
 from tortoise import Tortoise
 
 from app.api.catalog import build_api_catalog_route_definitions
-from app.core.container import container
-from app.core.navigation import get_default_role_menu_paths
-from app.models.admin import Api, Role, User
+from app.core.container import Container
+from app.services.navigation import get_default_role_menu_paths
+from app.models import Api, Role, User
 from app.settings import settings
-
-# Instances resolved from the DI container; kept as module-level attributes so
-# existing call sites and patch targets remain stable.
-role_repository = container.role_repository()
-user_repository = container.user_repository()
-api_admin_service = container.api_admin_service()
 from app.utils.log_control import logger
-from app.utils.password import generate_bootstrap_admin_password, get_password_hash, validate_password_strength
+from app.utils.password import generate_bootstrap_admin_password, get_password_hash
 
 
 async def ensure_database_connection() -> None:
@@ -49,15 +43,15 @@ async def bootstrap_database() -> None:
         await command.close()
 
 
-async def init_superuser() -> User | None:
-    if await user_repository.exists_any():
+async def init_superuser(container: Container) -> User | None:
+    if await container.user_repository().exists_any():
         return None
 
     initial_password = settings.INITIAL_ADMIN_PASSWORD.strip()
     generated_password: str | None = None
 
     if initial_password:
-        is_valid, message = validate_password_strength(initial_password)
+        is_valid, message = container.password_policy_service().validate_password_strength(initial_password)
         if not is_valid:
             raise RuntimeError(f"INITIAL_ADMIN_PASSWORD does not satisfy the password policy: {message}")
     else:
@@ -107,8 +101,8 @@ def emit_bootstrap_admin_password(username: str, password: str) -> None:
     )
 
 
-async def init_roles() -> tuple[Role | None, Role | None]:
-    if await role_repository.exists_any():
+async def init_roles(container: Container) -> tuple[Role | None, Role | None]:
+    if await container.role_repository().exists_any():
         return None, None
 
     admin_role = await Role.create(
@@ -148,9 +142,9 @@ async def init_user_roles() -> None:
     logger.info("Assigned administrator role to superuser")
 
 
-async def refresh_api_metadata() -> None:
+async def refresh_api_metadata(container: Container) -> None:
     await ensure_database_connection()
-    await api_admin_service.refresh_api_catalog(build_api_catalog_route_definitions())
+    await container.api_admin_service().refresh_api_catalog(build_api_catalog_route_definitions())
     logger.info("API metadata refreshed")
 
 
@@ -188,8 +182,8 @@ async def sync_default_role_permissions() -> None:
             logger.info(f"Initialized default role permissions: {role_name}")
 
 
-async def seed_base_data() -> None:
+async def seed_base_data(container: Container) -> None:
     await ensure_database_connection()
-    await init_roles()
-    await init_superuser()
+    await init_roles(container)
+    await init_superuser(container)
     await init_user_roles()

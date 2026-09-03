@@ -2,7 +2,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from app.core.container import container
+from app.core.container import Container
+container = Container()
 from app.core.exceptions import AuthorizationError, ValidationError
 from app.schemas.users import ResetPasswordRequest, UserCreate, UserUpdate
 from app.utils.password import get_password_hash, verify_password

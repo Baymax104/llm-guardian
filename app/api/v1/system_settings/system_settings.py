@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import ValidationError as PydanticValidationError
 from starlette.datastructures import UploadFile
 
+from app.core.app_metadata import apply_runtime_app_metadata
 from app.core.container import Container
 from app.core.exceptions import AuthorizationError, ValidationError
-from app.core.dependency import CurrentUser
+from app.core.dependency import get_current_user
 from app.models import User
 from app.schemas.base import Success
 from app.schemas.system_settings import (
@@ -79,7 +80,7 @@ def ensure_superuser(current_user: User) -> None:
 @router.get("/storage", summary="查看存储设置", openapi_extra={"skip_api_catalog": True})
 @inject
 async def get_storage_settings(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -89,7 +90,7 @@ async def get_storage_settings(
 @router.get("/application", summary="查看基础设置", openapi_extra={"skip_api_catalog": True})
 @inject
 async def get_application_settings(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -100,7 +101,7 @@ async def get_application_settings(
 @inject
 async def update_application_settings(
     request: Request,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
     upload_service: Annotated[UploadService, Depends(Provide[Container.upload_service])],
 ):
@@ -111,14 +112,15 @@ async def update_application_settings(
         payload = await _application_settings_from_form(form, upload_service)
     else:
         payload = _build_application_settings(await request.json())
-    data = await system_setting_service.update_application_settings(payload, app=request.app)
+    data = await system_setting_service.update_application_settings(payload)
+    apply_runtime_app_metadata(request.app, system_setting_service.get_app_metadata())
     return Success(data=data, msg="基础设置已更新")
 
 
 @router.get("/security", summary="查看安全设置", openapi_extra={"skip_api_catalog": True})
 @inject
 async def get_security_settings(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -128,7 +130,7 @@ async def get_security_settings(
 @router.get("/logging", summary="查看日志设置", openapi_extra={"skip_api_catalog": True})
 @inject
 async def get_logging_settings(
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -139,7 +141,7 @@ async def get_logging_settings(
 @inject
 async def update_security_settings(
     payload: SecuritySettingsUpdate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -151,7 +153,7 @@ async def update_security_settings(
 @inject
 async def update_logging_settings(
     payload: LoggingSettingsUpdate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
@@ -163,7 +165,7 @@ async def update_logging_settings(
 @inject
 async def update_storage_settings(
     payload: StorageSettingsUpdate,
-    current_user: CurrentUser,
+    current_user: Annotated[User, Depends(get_current_user)],
     system_setting_service: Annotated[SystemSettingService, Depends(Provide[Container.system_setting_service])],
 ):
     ensure_superuser(current_user)
