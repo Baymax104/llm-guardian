@@ -9,11 +9,13 @@ import asyncio
 import io
 from unittest.mock import AsyncMock, patch
 
+from types import SimpleNamespace
 from starlette.datastructures import FormData, Headers, UploadFile
 
-from app.api.v1.base.base import update_user_profile
+from app.api.v1.base.profile import update_user_profile
 from app.api.v1.system_settings.system_settings import update_application_settings
-from app.core.container import container
+from app.core.container import Container
+container = Container()
 
 upload_service = container.upload_service()
 auth_service = container.auth_service()
@@ -156,7 +158,7 @@ def test_update_application_settings_multipart_uploads_login_image():
             ("login_page_image_file", upload),
         ]
     )
-    request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=None)
+    request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=SimpleNamespace())
 
     with (
         patch.object(
@@ -205,7 +207,7 @@ def test_update_application_settings_multipart_remove_clears_login_image():
             ("login_page_image_action", "remove"),
         ]
     )
-    request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=None)
+    request = _FakeRequest(content_type="multipart/form-data; boundary=x", form=form, app=SimpleNamespace())
 
     with (
         patch.object(

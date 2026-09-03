@@ -132,3 +132,18 @@ class InvalidParameterError(CustomHTTPException):
 
     def __init__(self, detail: str = "参数无效", data: Optional[Dict[str, Any]] = None):
         super().__init__(status_code=400, detail=detail, data=data)
+
+
+# Upload-related exceptions.
+class UploadValidationError(CustomHTTPException):
+    """Uploaded file rejected by validation rules."""
+
+    def __init__(self, detail: str = "上传文件校验失败", data: Optional[Dict[str, Any]] = None):
+        super().__init__(status_code=400, detail=detail, data=data)
+
+
+class UploadOperationError(CustomHTTPException):
+    """Storage backend operation failed."""
+
+    def __init__(self, detail: str = "存储操作失败", data: Optional[Dict[str, Any]] = None):
+        super().__init__(status_code=500, detail=detail, data=data)
