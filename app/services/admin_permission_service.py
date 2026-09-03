@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.exceptions import AuthorizationError
-from app.models.admin import Role, User
+from app.models import Role, User
 from app.repositories.role_repository import RoleRepository
 
 
