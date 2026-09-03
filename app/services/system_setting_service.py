@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from app.repositories.rate_limit_repository import RateLimitRepository
 from app.repositories.system_setting_repository import SystemSettingRepository
 from app.schemas.runtime_config import (
@@ -133,7 +135,7 @@ class SystemSettingService:
 
     async def ensure_defaults(self) -> None:
         """幂等播种 4 个配置 key：仅缺失时写入，绝不覆盖已有记录。"""
-        seed_specs: dict[str, tuple[str, "function[[], dict]"]] = {
+        seed_specs: dict[str, tuple[str, "Callable[[], dict]"]] = {
             self.APPLICATION_SETTING_KEY: (self.APPLICATION_SETTING_DESCRIPTION, self.build_default_application_payload),
             self.LOGGING_SETTING_KEY: (self.LOGGING_SETTING_DESCRIPTION, self.build_seed_logging_payload),
             self.SECURITY_SETTING_KEY: (self.SECURITY_SETTING_DESCRIPTION, self.build_default_security_payload),
