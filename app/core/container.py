@@ -12,6 +12,7 @@ from __future__ import annotations
 from dependency_injector import containers, providers
 
 from app.core.auth import AuthControl, PermissionControl
+from app.core.db_runtime import init_database_runtime
 from app.repositories.api_repository import ApiRepository
 from app.repositories.audit_log_repository import AuditLogRepository
 from app.repositories.rate_limit_repository import RateLimitRepository
@@ -58,6 +59,11 @@ class Container(containers.DeclarativeContainer):
     # Runtime configuration aggregate: starts with factory defaults and is
     # populated from the database by the application lifespan.
     runtime_config = providers.Singleton(RuntimeConfig)
+
+    # Container-managed Tortoise lifecycle (eager resource): initialized by
+    # ``await container.init_resources()`` in the server lifespan / CLI
+    # command wrapper, shut down via ``shutdown_resources()``.
+    db_runtime = providers.Resource(init_database_runtime)
 
     # Repositories
     user_repository = providers.Singleton(UserRepository)

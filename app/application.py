@@ -10,7 +10,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.app_metadata import apply_runtime_app_metadata
 from app.core.container import Container
-from app.core.db_runtime import DatabaseRuntime
 from app.core.init_app import make_middlewares, register_exceptions, register_routers
 from app.repositories.api_repository import ApiRepository
 from app.settings import settings
@@ -44,12 +43,14 @@ async def lifespan(app: FastAPI):
     """Application lifespan manager."""
     init_logging()
     logger.info(f"Starting application in environment: {settings.APP_ENV}")
-    app.state.db_runtime = DatabaseRuntime()
+    container = app.state.container
 
     try:
-        await app.state.db_runtime.initialize()
+        # Container-managed eager resources (Tortoise lifecycle).
+        await container.init_resources()
+        app.state.db_runtime = await container.db_runtime()
         async with app.state.db_runtime.activate():
-            system_setting_service = app.state.container.system_setting_service()
+            system_setting_service = container.system_setting_service()
             logging_changed = await system_setting_service.load_runtime_config()
             if logging_changed:
                 log_manager.setup_logger(system_setting_service.runtime_config.logging, force=True)
@@ -66,12 +67,10 @@ async def lifespan(app: FastAPI):
         logger.warning("Application execution was cancelled; shutting down...")
     finally:
         logger.info("Shutting down application...")
-        db_runtime = getattr(app.state, "db_runtime", None)
-        if db_runtime is not None:
-            try:
-                await asyncio.shield(db_runtime.close())
-            except Exception:
-                pass
+        try:
+            await asyncio.shield(container.shutdown_resources())
+        except Exception:
+            pass
 
 
 def create_app() -> FastAPI:
