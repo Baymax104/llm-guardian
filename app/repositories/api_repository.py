@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from fastapi.routing import APIRoute
 from tortoise.expressions import Q
 
-from app.models.admin import Api
+from app.models import Api
 from app.repositories.base import BaseRepository
 from app.schemas.apis import ApiCreate, ApiUpdate
 
@@ -27,6 +27,9 @@ class ApiRepository(BaseRepository[Api, ApiCreate, ApiUpdate]):
 
     async def exists_any(self) -> bool:
         return await self.model.exists()
+
+    async def count_all(self) -> int:
+        return await self.model.all().count()
 
     async def list_apis(self, *, page: int, page_size: int, search: Q) -> tuple[int, list[dict]]:
         total, api_objects = await self.list(page=page, page_size=page_size, search=search, order=["tags", "id"])

@@ -5,16 +5,16 @@ import secrets
 import jwt
 
 from app.core.exceptions import AuthenticationError, ValidationError
-from app.core.navigation import get_system_menu_tree
-from app.core.overview import get_platform_overview
-from app.models.admin import User
+from app.services.navigation import get_system_menu_tree
+from app.models import User
 from app.repositories.api_repository import ApiRepository
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.login import CredentialsSchema, JWTOut
 from app.schemas.users import ProfileUpdate, UpdatePassword
 from app.utils.jwt_utils import create_access_token, create_refresh_token, decode_token
-from app.utils.password import get_password_hash, validate_password_strength, verify_password
+from app.services.password_service import PasswordPolicyService
+from app.utils.password import get_password_hash, verify_password
 
 USER_RESPONSE_EXCLUDED_FIELDS = ["password", "session_version", "refresh_token_jti"]
 
@@ -25,10 +25,12 @@ class AuthService:
         user_repository: UserRepository,
         role_repository: RoleRepository,
         api_repository: ApiRepository,
+        password_policy_service: PasswordPolicyService,
     ) -> None:
         self.user_repository = user_repository
         self.role_repository = role_repository
         self.api_repository = api_repository
+        self.password_policy_service = password_policy_service
 
     async def build_token_pair(self, user: User) -> dict:
         refresh_token_jti = secrets.token_hex(16)
@@ -119,16 +121,13 @@ class AuthService:
 
         return await self.api_repository.list_permission_keys()
 
-    async def get_platform_overview(self) -> dict:
-        return await get_platform_overview()
-
     async def update_current_user_password(self, current_user: User, payload: UpdatePassword) -> None:
         if not verify_password(payload.old_password, current_user.password):
             raise ValidationError("旧密码验证错误")
         if verify_password(payload.new_password, current_user.password):
             raise ValidationError("新密码不能与当前密码相同")
 
-        is_valid, message = validate_password_strength(payload.new_password)
+        is_valid, message = self.password_policy_service.validate_password_strength(payload.new_password)
         if not is_valid:
             raise ValidationError(f"密码强度不足: {message}")
 

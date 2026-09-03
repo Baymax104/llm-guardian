@@ -5,7 +5,7 @@ from datetime import datetime
 from tortoise.expressions import Q
 
 from app.core.exceptions import ValidationError
-from app.models.admin import Role, User
+from app.models import Role, User
 from app.repositories.base import BaseRepository
 from app.schemas.users import UserCreate, UserUpdate
 
@@ -16,6 +16,12 @@ class UserRepository(BaseRepository[User, UserCreate, UserUpdate]):
 
     async def exists_any(self) -> bool:
         return await self.model.exists()
+
+    async def count_all(self) -> int:
+        return await self.model.all().count()
+
+    async def count_active(self) -> int:
+        return await self.model.filter(is_active=True).count()
 
     async def get_first(self) -> User | None:
         return await self.model.all().first()

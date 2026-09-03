@@ -5,7 +5,7 @@ from typing import TypedDict
 
 from tortoise.expressions import Q
 
-from app.models.admin import Role, User
+from app.models import Role, User
 from app.repositories.base import BaseRepository
 from app.schemas.roles import RoleCreate, RoleUpdate
 
@@ -21,6 +21,9 @@ class RoleRepository(BaseRepository[Role, RoleCreate, RoleUpdate]):
 
     async def exists_any(self) -> bool:
         return await self.model.exists()
+
+    async def count_all(self) -> int:
+        return await self.model.all().count()
 
     async def get_by_name(self, name: str) -> Role | None:
         return await self.model.filter(name=name).first()
