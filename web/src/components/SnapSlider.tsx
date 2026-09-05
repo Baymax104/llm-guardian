@@ -51,7 +51,7 @@ function getTrackBackgroundColor(value: number, min: number, max: number) {
       ? greenHue + (yellowHue - greenHue) * (progress / 0.5)
       : yellowHue + (redHue - yellowHue) * ((progress - 0.5) / 0.5)
 
-  return `hsl(${hue} 72% 48% / 0.28)`
+  return `hsl(${hue} 95% 50% / 0.38)`
 }
 
 export function SnapSlider({
