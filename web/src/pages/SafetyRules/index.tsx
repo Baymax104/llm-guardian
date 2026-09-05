@@ -979,7 +979,7 @@ const SafetyRules = () => {
 
                       <Field>
                         <FieldLabel>判定强度</FieldLabel>
-                        <div className="max-w-72 pt-2">
+                        <div className="max-w-72">
                           <SnapSlider
                             marks={[
                               { value: 0, label: INTENSITY_LABELS.loose },
@@ -991,7 +991,7 @@ const SafetyRules = () => {
                               updateField('intensity', INTENSITY_ORDER[Math.min(2, Math.round(value / 50))])
                             }
                           />
-                          <p className="mt-1 text-xs text-muted-foreground">越靠右审核越严格，拦截越灵敏</p>
+                          <p className="mt-2 text-xs text-muted-foreground">越靠右审核越严格，拦截越灵敏</p>
                         </div>
                       </Field>
 

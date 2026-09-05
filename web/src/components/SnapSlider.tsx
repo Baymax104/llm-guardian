@@ -41,6 +41,19 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
 }
 
+function getTrackBackgroundColor(value: number, min: number, max: number) {
+  const progress = clamp((value - min) / (max - min), 0, 1)
+  const greenHue = 142
+  const yellowHue = 48
+  const redHue = 0
+  const hue =
+    progress <= 0.5
+      ? greenHue + (yellowHue - greenHue) * (progress / 0.5)
+      : yellowHue + (redHue - yellowHue) * ((progress - 0.5) / 0.5)
+
+  return `hsl(${hue} 72% 48% / 0.28)`
+}
+
 export function SnapSlider({
   marks,
   value,
@@ -187,30 +200,45 @@ export function SnapSlider({
         onValueChange={handleValueChange}
         onValueCommit={handleValueCommit}
         onKeyDown={handleKeyDown}
-        className="relative mx-3 flex h-8 w-full touch-none items-center"
+        className="relative flex h-11 w-full touch-none items-center"
       >
         {/* 轨道 */}
-        <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-gradient-to-r from-green-500 via-amber-500 to-red-500">
+        <SliderPrimitive.Track
+          className="relative h-9 w-full grow overflow-hidden rounded-full border border-border/50 bg-muted/70 shadow-inner"
+          style={{ backgroundColor: getTrackBackgroundColor(displayValue, min, max) }}
+        >
           <SliderPrimitive.Range className="absolute h-full bg-transparent" />
         </SliderPrimitive.Track>
 
-        {/* 档位刻度 */}
-        {sortedMarks.map((mark) => {
-          const position = getPosition(mark.value)
-          const active = displayValue >= mark.value
+        {/* 档位文字嵌入轨道；当前档位由拇指承载。 */}
+        {showLabels &&
+          sortedMarks.map((mark) => {
+            const position = getPosition(mark.value)
+            const selected = currentMark.value === mark.value
+            const isFirst = position === 0
+            const isLast = position === 100
 
-          return (
-            <span
-              key={mark.value}
-              aria-hidden
-              className={cn(
-                'pointer-events-none absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition-colors duration-150',
-                active ? 'border-white bg-white' : 'border-white/70 bg-white/50',
-              )}
-              style={{ left: `${position}%` }}
-            />
-          )
-        })}
+            return (
+              <button
+                key={mark.value}
+                type="button"
+                disabled={disabled || selected}
+                aria-hidden={selected}
+                tabIndex={selected ? -1 : 0}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => snapTo(mark.value)}
+                className={cn(
+                  'absolute top-1/2 z-10 -translate-y-1/2 whitespace-nowrap px-2 text-xs font-medium text-muted-foreground transition-colors duration-150',
+                  'hover:text-foreground focus-visible:rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  isFirst ? 'left-2' : isLast ? 'right-2' : '-translate-x-1/2',
+                  selected && 'pointer-events-none opacity-0',
+                )}
+                style={isFirst || isLast ? undefined : { left: `${position}%` }}
+              >
+                {mark.label ?? mark.value}
+              </button>
+            )
+          })}
 
         {/* 滑块 */}
         <SliderPrimitive.Thumb asChild>
@@ -233,44 +261,17 @@ export function SnapSlider({
               damping: 30,
             }}
             className={cn(
-              'relative z-10 block size-6 rounded-lg border border-border bg-background outline-none',
-              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'relative z-20 flex size-11 items-center justify-center rounded-full border border-border/70 bg-background text-xs font-semibold text-foreground shadow-[0_2px_5px_-2px_rgba(15,23,42,0.18)] outline-none ring-1 ring-black/5',
+              'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               !disabled && 'cursor-grab active:cursor-grabbing',
             )}
-          />
+          >
+            <span className="pointer-events-none max-w-10 truncate px-1">
+              {currentMark.label ?? currentMark.value}
+            </span>
+          </motion.span>
         </SliderPrimitive.Thumb>
       </SliderPrimitive.Root>
-
-      {/* 档位标签 */}
-      {showLabels && (
-        <div className="relative mx-3 mt-2 h-5">
-          {sortedMarks.map((mark) => {
-            const position = getPosition(mark.value)
-            const selected = currentMark.value === mark.value
-            const isFirst = position === 0
-            const isLast = position === 100
-
-            return (
-              <button
-                key={mark.value}
-                type="button"
-                disabled={disabled}
-                onClick={() => snapTo(mark.value)}
-                className={cn(
-                  'absolute whitespace-nowrap text-xs transition-all duration-150',
-                  isFirst ? 'left-0' : isLast ? 'left-full -translate-x-full' : '-translate-x-1/2',
-                  selected
-                    ? 'font-medium text-foreground'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-                style={isFirst || isLast ? undefined : { left: `${position}%` }}
-              >
-                {mark.label ?? mark.value}
-              </button>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }
