@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -512,7 +513,8 @@ const RoleManagement = () => {
           {detailLoading ? (
             <div className="py-12 text-sm text-muted-foreground">加载角色详情中...</div>
           ) : (
-            <form className="flex flex-col gap-4" onSubmit={handleSaveRole}>
+            <form className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-4" onSubmit={handleSaveRole}>
+              <DialogBody>
               <FieldGroup className="grid gap-4 md:grid-cols-2">
                 <Field data-invalid={Boolean(modalErrors.name)}>
                   <FieldLabel htmlFor="role-name" required>角色名称</FieldLabel>
@@ -679,6 +681,7 @@ const RoleManagement = () => {
                   </CardContent>
                 </Card>
               </div>
+              </DialogBody>
 
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => closeModal(false)}>

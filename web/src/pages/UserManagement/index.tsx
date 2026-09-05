@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -525,7 +526,8 @@ const UserManagement = () => {
             <DialogTitle>{editingUser ? '编辑用户' : '新增用户'}</DialogTitle>
             <DialogDescription>维护用户基本信息和角色权限</DialogDescription>
           </DialogHeader>
-          <form className="flex flex-col gap-4" onSubmit={handleSaveUser}>
+          <form className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] gap-4" onSubmit={handleSaveUser}>
+            <DialogBody>
             <FieldGroup className="grid gap-4 md:grid-cols-2">
               <Field data-invalid={Boolean(modalErrors.username)}>
                 <FieldLabel htmlFor="modal-username" required>用户名</FieldLabel>
@@ -724,6 +726,7 @@ const UserManagement = () => {
                 )}
               </div>
             </Field>
+            </DialogBody>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => closeModal(false)}>

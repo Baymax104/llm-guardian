@@ -17,6 +17,10 @@ const UserManagement = lazy(() => import('@/pages/UserManagement'))
 const RoleManagement = lazy(() => import('@/pages/RoleManagement'))
 const ApiManagement = lazy(() => import('@/pages/ApiManagement'))
 const SystemSettings = lazy(() => import('@/pages/SystemSettings'))
+const Proxies = lazy(() => import('@/pages/Proxies'))
+const ApiKeys = lazy(() => import('@/pages/ApiKeys'))
+const SafetyRules = lazy(() => import('@/pages/SafetyRules'))
+const SafetyModels = lazy(() => import('@/pages/SafetyModels'))
 const ForbiddenPage = lazy(() => import('@/pages/ErrorPages').then((module) => ({ default: module.ForbiddenPage })))
 const NotFoundPage = lazy(() => import('@/pages/ErrorPages').then((module) => ({ default: module.NotFoundPage })))
 
@@ -97,6 +101,38 @@ const router = createBrowserRouter([
         element: (
           <PermissionRoute requiredPath="/system/audit">
             {withSuspense(<AuditLog />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'proxies',
+        element: (
+          <PermissionRoute requiredPath="/proxies">
+            {withSuspense(<Proxies />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'api-keys',
+        element: (
+          <PermissionRoute requiredPath="/api-keys">
+            {withSuspense(<ApiKeys />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'safety/rules',
+        element: (
+          <PermissionRoute requiredPath="/safety/rules">
+            {withSuspense(<SafetyRules />)}
+          </PermissionRoute>
+        ),
+      },
+      {
+        path: 'safety/models',
+        element: (
+          <PermissionRoute requiredPath="/safety/models">
+            {withSuspense(<SafetyModels />)}
           </PermissionRoute>
         ),
       },

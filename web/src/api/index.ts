@@ -1,9 +1,19 @@
 import type { AxiosResponse } from 'axios'
 import request, { http } from '@/utils/request'
+import { MOCK_SAFETY_ENABLED } from '@/mocks'
+import {
+  injectSafetyMenu,
+  mockApiKeysApi,
+  mockProxiesApi,
+  mockSafetyModelsApi,
+  mockSafetyRulesApi,
+} from '@/mocks'
 import type {
   ApiCreatePayload,
   ApiEnvelope,
   ApiItem,
+  ApiKeyCreated,
+  ApiKeyItem,
   ApiTagOption,
   ApiUpdatePayload,
   ApplicationSettings,
@@ -20,11 +30,21 @@ import type {
   PaginatedEnvelope,
   PasswordPolicy,
   ProfileUpdatePayload,
+  ProxyConfig,
+  ProxyCreatePayload,
+  ProxyRuleBinding,
+  ProxyUpdatePayload,
   RoleCreatePayload,
   RoleItem,
   RoleListItem,
   RolePermissionOptions,
   RoleUpdatePayload,
+  SafetyModel,
+  SafetyModelCreatePayload,
+  SafetyModelUpdatePayload,
+  SafetyRule,
+  SafetyRuleCreatePayload,
+  SafetyRuleUpdatePayload,
   SecuritySettings,
   SecuritySettingsUpdate,
   StorageSettings,
@@ -57,7 +77,8 @@ export default {
             http.get('/base/app_meta', { noNeedToken: true, noAuthRefresh: true }),
         getOverview: (): Promise<ApiEnvelope<OverviewData>> => http.get('/base/overview'),
         getUserInfo: (): Promise<ApiEnvelope<UserInfo>> => http.get('/base/userinfo'),
-        getUserMenu: (): Promise<ApiEnvelope<MenuItem[]>> => http.get('/base/usermenu'),
+        getUserMenu: (): Promise<ApiEnvelope<MenuItem[]>> =>
+            http.get<ApiEnvelope<MenuItem[]>>('/base/usermenu').then((response) => (MOCK_SAFETY_ENABLED ? injectSafetyMenu(response) : response)),
         getUserApi: (): Promise<ApiEnvelope<string[]>> => http.get('/base/userapi'),
         getPasswordPolicy: (): Promise<ApiEnvelope<PasswordPolicy>> => http.get('/base/password_policy'),
         updatePassword: (data: UpdatePasswordPayload): Promise<ApiEnvelope<unknown>> =>
@@ -179,5 +200,59 @@ export default {
         // Delete a file.
         deleteFile: (fileKey: string): Promise<ApiEnvelope<boolean>> =>
             http.delete('/upload/delete', { params: { file_key: fileKey } })
+    },
+
+    // Model proxy APIs（mock 阶段走本地模拟层）.
+    proxies: {
+        getList: (): Promise<ApiEnvelope<ProxyConfig[]>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.getList() : http.get('/proxies/list'),
+        create: (data: ProxyCreatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.create(data) : http.post('/proxies/create', data),
+        update: (data: ProxyUpdatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.update(data) : http.post('/proxies/update', data),
+        updateStatus: (data: { proxy_id: number; enabled: boolean }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.updateStatus(data) : http.post('/proxies/status', data),
+        delete: (data: { proxy_id: number }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.delete(data) : http.delete('/proxies/delete', { params: data }),
+        getBindings: (proxyId: number): Promise<ApiEnvelope<ProxyRuleBinding>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.getBindings(proxyId) : http.get('/proxies/bindings', { params: { proxy_id: proxyId } }),
+        updateBindings: (data: { proxy_id: number; rule_ids: number[] }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockProxiesApi.updateBindings(data) : http.post('/proxies/bindings', data),
+    },
+
+    // API Key APIs（mock 阶段走本地模拟层）.
+    apiKeys: {
+        getList: (): Promise<ApiEnvelope<ApiKeyItem[]>> =>
+            MOCK_SAFETY_ENABLED ? mockApiKeysApi.getList() : http.get('/api_keys/list'),
+        create: (data: { name: string }): Promise<ApiEnvelope<ApiKeyCreated>> =>
+            MOCK_SAFETY_ENABLED ? mockApiKeysApi.create(data) : http.post('/api_keys/create', data),
+        delete: (data: { key_id: number }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockApiKeysApi.delete(data) : http.delete('/api_keys/delete', { params: data }),
+    },
+
+    // Safety rule APIs（mock 阶段走本地模拟层）.
+    safetyRules: {
+        getList: (): Promise<ApiEnvelope<SafetyRule[]>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyRulesApi.getList() : http.get('/safety_rules/list'),
+        create: (data: SafetyRuleCreatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyRulesApi.create(data) : http.post('/safety_rules/create', data),
+        update: (data: SafetyRuleUpdatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyRulesApi.update(data) : http.post('/safety_rules/update', data),
+        updateStatus: (data: { rule_id: number; enabled: boolean }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyRulesApi.updateStatus(data) : http.post('/safety_rules/status', data),
+        delete: (data: { rule_id: number }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyRulesApi.delete(data) : http.delete('/safety_rules/delete', { params: data }),
+    },
+
+    // Safety model APIs（mock 阶段走本地模拟层）.
+    safetyModels: {
+        getList: (): Promise<ApiEnvelope<SafetyModel[]>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.getList() : http.get('/safety_models/list'),
+        create: (data: SafetyModelCreatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.create(data) : http.post('/safety_models/create', data),
+        update: (data: SafetyModelUpdatePayload): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.update(data) : http.post('/safety_models/update', data),
+        delete: (data: { model_id: number }): Promise<ApiEnvelope<unknown>> =>
+            MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.delete(data) : http.delete('/safety_models/delete', { params: data }),
     },
 }

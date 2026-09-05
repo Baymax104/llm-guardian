@@ -406,3 +406,117 @@ export interface OverviewData {
   }
   recent_activities: OverviewActivity[]
 }
+
+/* ==================== 安全模块（LLM Guardian 1.0） ==================== */
+
+/** 模型代理配置 */
+export interface ProxyConfig {
+  id: number
+  name: string
+  /** 调用标识：调用方请求体 model 参数取值，用户内唯一 */
+  slug: string
+  /** 模型提供商 key（llmProviders 目录 key，自定义为 'custom'） */
+  provider: string
+  base_url: string
+  /** 上游模型标识（转发时替换 model 参数） */
+  upstream_model: string
+  enabled: boolean
+  rule_count?: number
+  created_at: string
+  updated_at: string
+}
+
+export type ProxyCreatePayload = Omit<ProxyConfig, 'id' | 'rule_count' | 'created_at' | 'updated_at'> & {
+  /** 上游 API Key：新建必填；编辑留空表示保持不变（列表永不回显） */
+  upstream_api_key?: string
+}
+export type ProxyUpdatePayload = ProxyCreatePayload & { id: number }
+
+/** API Key（列表项，仅掩码） */
+export interface ApiKeyItem {
+  id: number
+  name: string
+  masked_key: string
+  created_at: string
+}
+
+/** API Key 创建响应：一次性携带明文 */
+export type ApiKeyCreated = ApiKeyItem & { key: string }
+
+export type SafetyRuleType = 'word_list' | 'pattern' | 'length' | 'json' | 'ai'
+export type RuleTarget = 'input' | 'output'
+export type ViolateOn = 'hit' | 'miss'
+export type PatternPreset = 'email' | 'url' | 'ip'
+export type AiIntensity = 'loose' | 'standard' | 'strict'
+
+export interface WordListConfig {
+  words: string[]
+  match_mode: 'any' | 'all'
+  violate_on: ViolateOn
+}
+
+export type PatternConfig =
+  | { source: 'predefined'; preset: PatternPreset; violate_on: ViolateOn }
+  | { source: 'custom'; regex: string; violate_on: ViolateOn }
+
+export interface LengthConfig {
+  max_length: number
+  violate_on: ViolateOn
+}
+
+export interface JsonConfig {
+  violate_on: ViolateOn
+}
+
+export interface AiConfig {
+  model_id: number
+  intensity: AiIntensity
+  prompt: string
+}
+
+export type SafetyRuleConfig = WordListConfig | PatternConfig | LengthConfig | JsonConfig | AiConfig
+
+export type SafetyRuleCreatePayload = {
+  name: string
+  rule_type: SafetyRuleType
+  target: RuleTarget
+  enabled: boolean
+  config: SafetyRuleConfig
+}
+export type SafetyRuleUpdatePayload = SafetyRuleCreatePayload & { id: number }
+
+/** 安全规则 */
+export interface SafetyRule {
+  id: number
+  name: string
+  rule_type: SafetyRuleType
+  target: RuleTarget
+  enabled: boolean
+  config: SafetyRuleConfig
+  usage_count?: number
+  created_at: string
+  updated_at: string
+}
+
+/** 安全模型（OpenAI 兼容审核模型配置） */
+export interface SafetyModel {
+  id: number
+  name: string
+  provider: string
+  base_url: string
+  model: string
+  usage_count?: number
+  created_at: string
+  updated_at: string
+}
+
+export type SafetyModelCreatePayload = Omit<SafetyModel, 'id' | 'usage_count' | 'created_at' | 'updated_at'> & {
+  /** API Key：新建必填；编辑留空表示保持不变（列表永不回显） */
+  api_key?: string
+}
+export type SafetyModelUpdatePayload = SafetyModelCreatePayload & { id: number }
+
+/** 代理-规则绑定 */
+export interface ProxyRuleBinding {
+  rule_ids: number[]
+}

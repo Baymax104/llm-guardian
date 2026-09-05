@@ -16,7 +16,7 @@ export default defineConfig({
     host: '127.0.0.1',
     forwardConsole: true,
     proxy: {
-      '/api': {
+      '/api/': {
         target: 'http://127.0.0.1:9999', // Use 127.0.0.1 to avoid IPv6 issues.
         changeOrigin: true,
         rewrite: (urlPath) => urlPath.replace(/^\/api/, '/api/v1'),
