@@ -74,4 +74,24 @@ PR 应说明变更内容，注明迁移或 `.env` 影响，关联相关 issue，
 ## 安全与配置提示
 本地环境将 `.env.example` 复制为 `.env`。不要提交密钥、本地数据库文件或临时缓存。Aerich 迁移文件需要提交，但 `db.sqlite3` 等本地 SQLite 数据库产物不得纳入版本控制。初始管理员账号由 `INITIAL_ADMIN_USERNAME` 与 `INITIAL_ADMIN_PASSWORD` 控制。
 
-使用 `agent-browser` skill 做页面级复现时，先从 `.env` 读取登录凭据。本工作区的本地默认初始管理员凭据为 `admin` / `Admin@123`（除非 `.env` 已修改）。若 `INITIAL_ADMIN_PASSWORD` 留空，首次 bootstrap 会生成一次性密码，应在开发环境之外轮换。
+### 浏览器自动化测试规范（playwright-cli）
+
+页面级复现与 UI 冒烟测试统一使用 `playwright-cli`，**禁止使用 agent-browser**（其 daemon 架构在 Windows 下存在 stdout 管道句柄继承竞态，命令会间歇性挂住）。
+
+标准流程：
+
+```bash
+uv run python -m app serve        # 后端 9999（后台启动时记录 PID）
+cd web && pnpm dev                # 前端 5173
+playwright-cli open http://localhost:5173/login
+playwright-cli find "登录"        # 定位元素拿 ref
+playwright-cli fill <ref> "admin"
+playwright-cli fill <ref> "Admin@123" --submit
+playwright-cli goto http://localhost:5173/proxies
+playwright-cli console error      # 断言无 console error
+playwright-cli close
+```
+
+- 元素定位用 `snapshot`/`find` 输出的 ref（eN）；快照与 console 日志自动落盘在运行目录 `.playwright-cli/`（已加入 .gitignore）。
+- 测试前先从 `.env` 读取登录凭据。本工作区的本地默认初始管理员凭据为 `admin` / `Admin@123`（除非 `.env` 已修改）。若 `INITIAL_ADMIN_PASSWORD` 留空，首次 bootstrap 会生成一次性密码，应在开发环境之外轮换。
+- 测试完毕必须完整清理：`playwright-cli close` 关浏览器；后端/前端用 `taskkill //PID <pid> //F //T` 杀整棵进程树，并验证子进程消失、9999/5173 端口不再 LISTENING。
