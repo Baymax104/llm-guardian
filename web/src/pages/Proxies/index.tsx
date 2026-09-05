@@ -583,12 +583,14 @@ const Proxies = () => {
                 <FieldLabel>模型提供商</FieldLabel>
                 <Select value={modalValues.provider} onValueChange={handleProviderChange}>
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue>
+                      <ProviderBadge provider={modalValues.provider} />
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {llmProviders.map((provider) => (
-                      <SelectItem key={provider.key} value={provider.key}>
-                        {provider.label}
+                      <SelectItem key={provider.key} value={provider.key} textValue={provider.label}>
+                        <ProviderBadge provider={provider.key} />
                       </SelectItem>
                     ))}
                   </SelectContent>
