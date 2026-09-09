@@ -2,41 +2,24 @@
 
 本目录中的品牌图标仅用于在 LLM Guardian 中准确标识兼容的模型服务提供商。各品牌名称、商标与图标归对应权利人所有；本项目与这些供应商不存在官方合作、赞助、授权或背书关系。
 
-资源于 2026-09-05 获取。除文件名外，纳入仓库的品牌资源保持官方原始字节，未裁切、改色、拉伸或重写 SVG path。
+所有图标统一取自 [lobe-icons](https://github.com/lobehub/lobe-icons) 的静态 SVG 资产包 `@lobehub/icons-static-svg@1.95.0`（MIT License，npm 分发），于 2026-09-06 获取。均为 `viewBox="0 0 24 24"`：
 
-## OpenAI
+- **彩色变体**（`-color`）：path 自带固定品牌色 fill（Kimi `#1783FF`、DeepSeek `#4D6BFE`），深浅色主题下保持品牌原色。
+- **单色变体**（mono）：`fill="currentColor"`，内联渲染后随应用深浅色主题切换前景色（OpenAI 与 Z.ai 官方即为单色品牌，包内无彩色变体）。
 
-- 文件：`openai-black-monoblossom.svg`、`openai-white-monoblossom.svg`
-- 来源：[OpenAI 官方品牌资源包](https://cdn.openai.com/brand/OpenAI-Logos-2025.zip)
-- 使用指南：[OpenAI Design Guidelines](https://openai.com/brand/)
-- SHA-256：
-  - black：`7BE72F1FEA831D3BA81A545CEE79B7E0AE69449D5D7837C9571CCBFB4AA1E00B`
-  - white：`B94EA61D860FAE6F82F43571F36F17111FCF5D348E8E9CC22AE4B441C7560011`
+纳入仓库的 SVG 保持包内原始字节，未裁切、拉伸或重写 path；渲染尺寸由应用统一控制。
 
-## DeepSeek
+- 包来源：<https://www.npmjs.com/package/@lobehub/icons-static-svg>
+- 许可证：<https://github.com/lobehub/lobe-icons/blob/master/LICENSE>
 
-- 文件：`deepseek.ico`
-- 来源：[DeepSeek 官方网站 favicon](https://www.deepseek.com/favicon.ico)
-- 服务条款：[DeepSeek Open Platform Terms of Service](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html)
-- SHA-256：`30A4420E6E4DCB17FD7DE560C5004346C2BC8CD971D2D5F5EE15326603E51321`
+## 文件清单
 
-## Moonshot Kimi
-
-- 文件：`kimi-k-light.svg`、`kimi-k-dark.svg`
-- 来源：
-  - [K-only light](https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/main/scenarios/04-k-only/k-only-light.svg)
-  - [K-only dark](https://raw.githubusercontent.com/MoonshotAI/Branding-Guide/main/scenarios/04-k-only/k-only-dark.svg)
-- 使用条款：[Kimi Logo Usage Terms](https://www.kimi.com/policies/logo-usage-terms)
-- SHA-256：
-  - light：`937616746780D0C7C4BDA92820DB39F503F6A3E9B7CFEBE438A5FB61B62D3991`
-  - dark：`3821AE593EEBCE6940992F56E2FEE3F55A08BBBBA78713303C23EA714D44C5F9`
-
-## 智谱 GLM
-
-- 文件：`zhipu.png`
-- 来源：[智谱 BigModel 官方网站 favicon](https://static.bigmodel.cn/wd-paas-front/static/images/favicon.png)
-- 平台：[智谱 BigModel](https://open.bigmodel.cn/)
-- SHA-256：`C1B86AE4F7CA2B284215B6609B98A242564B4DF5D9C40289BE8EA4B80A4167D4`
+| 文件 | 供应商 | 变体 | SHA-256 |
+| --- | --- | --- | --- |
+| `openai.svg` | OpenAI | 单色（currentColor） | `A595DF6B423920C67A7F8F73C063E4BFB72D415948097B6CAC063A2366BB5186` |
+| `deepseek.svg` | DeepSeek | 彩色（`#4D6BFE`） | `DEBA5F98A5C1796E20FCAC3149BCD7EB8A32F0BDD04D048819400B1F28BD1439` |
+| `kimi.svg` | Moonshot Kimi（Kimi 产品 logo） | 彩色（`#1783FF`） | `74A7292AEB0220445D14C5D397D75760E2E8C6ED6A9E5FE4F3023471BF62A9FF` |
+| `zai.svg` | 智谱 GLM（Z.ai 品牌 logo） | 单色（currentColor） | `E748CB5108CE37B116D7A5BA97D37E0AE97EADF6849B0DE11AFB248E244A01E1` |
 
 ## 自定义供应商
 

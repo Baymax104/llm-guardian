@@ -11,7 +11,6 @@ interface ProviderIconProps {
 const fallbackIcon: ProviderIconDefinition = {
   kind: 'lucide',
   name: 'blocks',
-  className: 'size-[19px]',
 }
 
 /** 统一渲染官方供应商资源，以及自定义/未知供应商的固定兜底图标。 */
@@ -21,21 +20,17 @@ const ProviderIcon = ({ provider, className }: ProviderIconProps) => {
   return (
     <span
       aria-hidden="true"
-      className={cn('inline-flex size-6 shrink-0 items-center justify-center', className)}
+      className={cn('inline-flex size-6 shrink-0 items-center justify-center text-foreground', className)}
     >
       {icon.kind === 'asset' ? (
-        <>
-          <img
-            src={icon.lightSrc}
-            alt=""
-            className={cn('object-contain', icon.darkSrc && 'dark:hidden', icon.className)}
-          />
-          {icon.darkSrc ? (
-            <img src={icon.darkSrc} alt="" className={cn('hidden object-contain dark:block', icon.className)} />
-          ) : null}
-        </>
+        // 官方 SVG 均为 viewBox 24x24；彩色变体（Kimi/DeepSeek）自带品牌色 fill，
+        // 单色变体（OpenAI/Z.ai）fill=currentColor，内联渲染以继承主题前景色。
+        <span
+          className="[&_svg]:size-5! [&_svg]:shrink-0"
+          dangerouslySetInnerHTML={{ __html: icon.src }}
+        />
       ) : (
-        <BlocksIcon className={cn('text-muted-foreground', icon.className)} strokeWidth={1.8} />
+        <BlocksIcon className="size-[19px] text-muted-foreground" strokeWidth={1.8} />
       )}
     </span>
   )

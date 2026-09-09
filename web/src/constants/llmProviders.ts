@@ -1,21 +1,17 @@
-import deepseekIcon from '@/assets/providers/deepseek.ico'
-import kimiDarkIcon from '@/assets/providers/kimi-k-dark.svg'
-import kimiLightIcon from '@/assets/providers/kimi-k-light.svg'
-import openaiDarkIcon from '@/assets/providers/openai-white-monoblossom.svg'
-import openaiLightIcon from '@/assets/providers/openai-black-monoblossom.svg'
-import zhipuIcon from '@/assets/providers/zhipu.png'
+import deepseekSvg from '@/assets/providers/deepseek.svg?raw'
+import kimiSvg from '@/assets/providers/kimi.svg?raw'
+import openaiSvg from '@/assets/providers/openai.svg?raw'
+import zaiSvg from '@/assets/providers/zai.svg?raw'
 
 export type ProviderIconDefinition =
   | {
+      /** 内联官方 SVG；彩色变体为固定品牌色，单色变体 fill=currentColor 随主题变色 */
       kind: 'asset'
-      lightSrc: string
-      darkSrc?: string
-      className: string
+      src: string
     }
   | {
       kind: 'lucide'
       name: 'blocks'
-      className: string
     }
 
 /**
@@ -41,53 +37,31 @@ export const llmProviders: LlmProvider[] = [
   {
     key: 'openai',
     label: 'OpenAI',
-    icon: {
-      kind: 'asset',
-      lightSrc: openaiLightIcon,
-      darkSrc: openaiDarkIcon,
-      className: 'size-5',
-    },
+    icon: { kind: 'asset', src: openaiSvg },
     baseUrl: 'https://api.openai.com/v1',
   },
   {
     key: 'deepseek',
     label: 'DeepSeek',
-    icon: {
-      kind: 'asset',
-      lightSrc: deepseekIcon,
-      className: 'size-[21px]',
-    },
+    icon: { kind: 'asset', src: deepseekSvg },
     baseUrl: 'https://api.deepseek.com/v1',
   },
   {
     key: 'moonshot',
     label: 'Moonshot Kimi',
-    icon: {
-      kind: 'asset',
-      lightSrc: kimiLightIcon,
-      darkSrc: kimiDarkIcon,
-      className: 'h-[21px] w-5',
-    },
+    icon: { kind: 'asset', src: kimiSvg },
     baseUrl: 'https://api.moonshot.cn/v1',
   },
   {
     key: 'zhipu',
     label: '智谱 GLM',
-    icon: {
-      kind: 'asset',
-      lightSrc: zhipuIcon,
-      className: 'size-5',
-    },
+    icon: { kind: 'asset', src: zaiSvg },
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
   },
   {
     key: CUSTOM_PROVIDER_KEY,
     label: '自定义',
-    icon: {
-      kind: 'lucide',
-      name: 'blocks',
-      className: 'size-[19px]',
-    },
+    icon: { kind: 'lucide', name: 'blocks' },
   },
 ]
 
