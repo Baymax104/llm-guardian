@@ -24,12 +24,17 @@ TBD - created by archiving change feat-safety-mock-foundation. Update Purpose af
 #### Scenario: 提供商目录内容
 
 - **WHEN** 检查 `web/src/constants/llmProviders.ts`
-- **THEN** 含 OpenAI、DeepSeek、Moonshot Kimi、智谱 GLM 与 `custom`（自定义）五项，每项含 key、显示名、图标描述与 base_url（custom 无 base_url），且不再以缩写文字和徽标底色作为内置供应商图标
+- **THEN** 含 OpenAI、DeepSeek、Moonshot Kimi、智谱 AI、智谱 AI Coding Plan 与 `custom`（自定义）六项，每项含 key、显示名、图标描述与 base_url（custom 无 base_url），且不再以缩写文字和徽标底色作为内置供应商图标
 
 #### Scenario: 品牌图标来源与主题适配
 
-- **WHEN** 渲染 OpenAI、DeepSeek、Moonshot Kimi 或智谱 GLM 的供应商图标
-- **THEN** 使用来自 MIT 许可静态资源包 `@lobehub/icons-static-svg` 的品牌 SVG，以本地内联资产托管并在 `SOURCES.md` 记录来源、许可与 SHA-256；Moonshot Kimi 使用 Kimi 产品标识，智谱 GLM 使用 Z.ai 标识；单色标识（OpenAI、Z.ai）以 `currentColor` 随主题前景色呈现，彩色标识（DeepSeek、Kimi）在深浅主题下保持品牌原色，且不依赖运行时远程资源
+- **WHEN** 渲染 OpenAI、DeepSeek、Moonshot Kimi、智谱 AI 或智谱 AI Coding Plan 的供应商图标
+- **THEN** 使用来自 MIT 许可静态资源包 `@lobehub/icons-static-svg` 的品牌 SVG，以本地内联资产托管并在 `SOURCES.md` 记录来源、许可与 SHA-256；Moonshot Kimi 使用 Kimi 产品标识的单色变体，智谱条目使用 Z.ai 标识；单色标识（OpenAI、Z.ai、Kimi）以 `currentColor` 随主题前景色呈现，彩色标识（DeepSeek）在深浅主题下保持品牌原色，且不依赖运行时远程资源
+
+#### Scenario: 智谱 Coding Plan 目录项
+
+- **WHEN** 在提供商 Select 中查看「智谱 AI Coding Plan」
+- **THEN** 显示 Z.ai 单色图标，base_url 预填充 `https://open.bigmodel.cn/api/coding/paas/v4`
 
 #### Scenario: 自定义与未知供应商图标
 

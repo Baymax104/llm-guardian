@@ -24,31 +24,46 @@ TBD - created by archiving change feat-safety-proxy-pages. Update Purpose after 
 
 ### Requirement: 代理编辑表单
 
-新建/编辑弹窗 SHALL 包含名称、调用标识、模型提供商、上游 API Key、模型 ID、启停开关；提供商 Select 的每个选项与当前选中值 SHALL 统一显示供应商图标和名称；调用标识 SHALL 按 `^[a-zA-Z0-9_-]{2,64}$` 客户端校验；内置提供商选中时 base_url 只读自动填充，自定义时可输入并校验 URL；编辑时 API Key 留空 SHALL 表示保持不变。
+新建/编辑弹窗 SHALL 包含名称、调用标识、模型提供商、模型 API Key、模型 ID、启停开关；提供商 Select 的每个选项与当前选中值 SHALL 统一显示供应商图标和名称；调用标识 SHALL 按 `^[a-zA-Z0-9_-]{2,64}$` 客户端校验；base_url 输入框 SHALL 始终可编辑——选择内置提供商时预填充其默认地址、切换时整体覆盖，用户可二次修改并校验 URL；编辑时 API Key 留空 SHALL 表示保持不变。
 
 #### Scenario: 内置提供商联动
 
-- **WHEN** 在提供商 Select 中选择带智谱官方图标的「智谱 GLM」
-- **THEN** Select 收起后仍显示该图标与名称，base_url 输入框变为只读且值为 `https://open.bigmodel.cn/api/paas/v4`
+- **WHEN** 在提供商 Select 中选择带智谱官方图标的「智谱 AI」
+- **THEN** Select 收起后仍显示该图标与名称，base_url 输入框预填充 `https://open.bigmodel.cn/api/paas/v4` 且保持可编辑
+
+#### Scenario: 内置地址二次修改
+
+- **WHEN** 选择内置提供商后手动修改 base_url 为其他地址并保存
+- **THEN** 校验通过并按修改后的地址保存
 
 #### Scenario: 自定义提供商选项
 
 - **WHEN** 在提供商 Select 中选择「自定义」
-- **THEN** 选项和当前选中值均显示固定的 `BlocksIcon`，且 base_url 变为可编辑
+- **THEN** 选项和当前选中值均显示固定的 `BlocksIcon`，base_url 为空且可编辑
 
 #### Scenario: 编辑时密钥留空
 
-- **WHEN** 编辑代理且不输入上游 API Key 直接保存
+- **WHEN** 编辑代理且不输入模型 API Key 直接保存
 - **THEN** 提交 payload 不含密钥字段，保存成功 toast「已保存」
 
 ### Requirement: 接入信息展示
 
-接入信息弹窗 SHALL 展示端点 URL、model 取值（调用标识）、鉴权方式说明与 curl 示例，端点 SHALL 为 `/proxy/v1/chat/completions`，SHALL 提供一键复制。
+接入信息弹窗 SHALL 展示端点 URL、model 取值（调用标识）、鉴权方式说明与 curl 示例，端点 SHALL 为 `<代理调用 Base URL>/proxy/v1/chat/completions`，其中 Base URL SHALL 取应用标识配置的 `proxy_base_url`（去尾部斜杠），配置为空时 SHALL 回退前端页面 origin；SHALL 提供一键复制。
+
+#### Scenario: 配置了代理调用地址
+
+- **WHEN** 管理员已将 `proxy_base_url` 配置为 `https://api.example.com`，用户打开接入信息弹窗
+- **THEN** 端点 URL 与 curl 示例使用 `https://api.example.com/proxy/v1/chat/completions`
+
+#### Scenario: 未配置时回退
+
+- **WHEN** `proxy_base_url` 为空，用户从前端 `https://console.example.com` 打开接入信息弹窗
+- **THEN** 端点 URL 使用 `https://console.example.com/proxy/v1/chat/completions`
 
 #### Scenario: curl 复制
 
 - **WHEN** 点击 curl 示例的复制按钮
-- **THEN** 剪贴板写入包含该代理调用标识的 curl 命令并 toast「已复制」
+- **THEN** 剪贴板写入包含该代理调用标识与当前端点 URL 的 curl 命令并 toast「已复制」
 
 ### Requirement: 规则绑定抽屉
 
