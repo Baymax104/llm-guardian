@@ -5,7 +5,7 @@ TBD - created by archiving change feat-safety-proxy-pages. Update Purpose after 
 ## Requirements
 ### Requirement: 代理管理页列表与状态
 
-`/proxies` 页面 SHALL 以表格展示当前用户的代理：启停 Switch、名称、调用标识（mono+复制）、模型提供商（官方图标或兜底图标+名称）、模型 ID（mono）、绑定规则数 badge、更新时间、操作列（接入信息/编辑/删除），SHALL 提供加载骨架与空态文案「还没有代理。创建第一个代理，把上游模型接入守门链路」。
+`/proxies` 页面 SHALL 以表格展示当前用户的代理：启停 Switch、名称、调用标识（mono+复制）、模型提供商（官方图标或兜底图标+名称）、模型 ID（mono）、绑定规则数 badge、更新时间、操作列（接入信息/规则配置/编辑/删除），SHALL 提供加载骨架与空态文案「还没有代理。创建第一个代理，把上游模型接入守门链路」。
 
 #### Scenario: 列表渲染
 

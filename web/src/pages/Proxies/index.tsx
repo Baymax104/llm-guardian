@@ -3,6 +3,7 @@ import {
   CpuIcon,
   Edit3Icon,
   InfoIcon,
+  ListChecksIcon,
   MoveRightIcon,
   PlusIcon,
   Trash2Icon,
@@ -481,15 +482,7 @@ const Proxies = () => {
                       {proxy.upstream_model || '-'}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 px-2"
-                        title="管理规则绑定"
-                        onClick={() => void openBindings(proxy)}
-                      >
-                        <Badge variant="secondary">{proxy.rule_count ?? 0} 条</Badge>
-                      </Button>
+                      <Badge variant="secondary">{proxy.rule_count ?? 0} 条</Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">{proxy.updated_at}</TableCell>
                     <TableCell>
@@ -505,6 +498,10 @@ const Proxies = () => {
                         <Button variant="outline" size="icon-sm" onClick={() => setAccessTarget(proxy)}>
                           <InfoIcon />
                           <span className="sr-only">接入信息</span>
+                        </Button>
+                        <Button variant="outline" size="icon-sm" title="规则配置" onClick={() => void openBindings(proxy)}>
+                          <ListChecksIcon />
+                          <span className="sr-only">规则配置</span>
                         </Button>
                         <Button variant="outline" size="icon-sm" onClick={() => openModal(proxy)}>
                           <Edit3Icon />
