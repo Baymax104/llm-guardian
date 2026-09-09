@@ -54,9 +54,15 @@ export const llmProviders: LlmProvider[] = [
   },
   {
     key: 'zhipu',
-    label: '智谱 GLM',
+    label: '智谱 AI',
     icon: { kind: 'asset', src: zaiSvg },
     baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+  },
+  {
+    key: 'zhipu-coding',
+    label: '智谱 AI Coding Plan',
+    icon: { kind: 'asset', src: zaiSvg },
+    baseUrl: 'https://open.bigmodel.cn/api/coding/paas/v4',
   },
   {
     key: CUSTOM_PROVIDER_KEY,

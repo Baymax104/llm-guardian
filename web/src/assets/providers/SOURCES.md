@@ -4,8 +4,8 @@
 
 所有图标统一取自 [lobe-icons](https://github.com/lobehub/lobe-icons) 的静态 SVG 资产包 `@lobehub/icons-static-svg@1.95.0`（MIT License，npm 分发），于 2026-09-06 获取。均为 `viewBox="0 0 24 24"`：
 
-- **彩色变体**（`-color`）：path 自带固定品牌色 fill（Kimi `#1783FF`、DeepSeek `#4D6BFE`），深浅色主题下保持品牌原色。
-- **单色变体**（mono）：`fill="currentColor"`，内联渲染后随应用深浅色主题切换前景色（OpenAI 与 Z.ai 官方即为单色品牌，包内无彩色变体）。
+- **彩色变体**（`-color`）：path 自带固定品牌色 fill（DeepSeek `#4D6BFE`），深浅色主题下保持品牌原色。
+- **单色变体**（mono）：`fill="currentColor"`，内联渲染后随应用深浅色主题切换前景色（OpenAI 与 Z.ai 官方即为单色品牌，包内无彩色变体；Kimi 彩色变体主体为白色字形，浅色背景下不可见，故改用其单色变体）。
 
 纳入仓库的 SVG 保持包内原始字节，未裁切、拉伸或重写 path；渲染尺寸由应用统一控制。
 
@@ -18,8 +18,8 @@
 | --- | --- | --- | --- |
 | `openai.svg` | OpenAI | 单色（currentColor） | `A595DF6B423920C67A7F8F73C063E4BFB72D415948097B6CAC063A2366BB5186` |
 | `deepseek.svg` | DeepSeek | 彩色（`#4D6BFE`） | `DEBA5F98A5C1796E20FCAC3149BCD7EB8A32F0BDD04D048819400B1F28BD1439` |
-| `kimi.svg` | Moonshot Kimi（Kimi 产品 logo） | 彩色（`#1783FF`） | `74A7292AEB0220445D14C5D397D75760E2E8C6ED6A9E5FE4F3023471BF62A9FF` |
-| `zai.svg` | 智谱 GLM（Z.ai 品牌 logo） | 单色（currentColor） | `E748CB5108CE37B116D7A5BA97D37E0AE97EADF6849B0DE11AFB248E244A01E1` |
+| `kimi.svg` | Moonshot Kimi（Kimi 产品 logo） | 单色（currentColor） | `ED08131B46ACF70E6E2144ECEB775E74098B58EA65FA21EAEE04BE7B05CFE63B` |
+| `zai.svg` | 智谱 AI / 智谱 AI Coding Plan（Z.ai 品牌 logo） | 单色（currentColor） | `E748CB5108CE37B116D7A5BA97D37E0AE97EADF6849B0DE11AFB248E244A01E1` |
 
 ## 自定义供应商
 
