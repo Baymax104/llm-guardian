@@ -2,7 +2,6 @@ import {
   ArrowLeftIcon,
   BotIcon,
   BracesIcon,
-  ChevronDownIcon,
   Edit3Icon,
   ListIcon,
   PlusIcon,
@@ -20,6 +19,7 @@ import { useNavigate } from 'react-router-dom'
 
 import api from '@/api'
 import ConfirmDialog from '@/components/ConfirmDialog'
+import PromptSnippetMenu from '@/components/PromptSnippetMenu'
 import { RuleTypeBadge, TargetBadge } from '@/components/RuleTypeBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,12 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -312,7 +306,6 @@ const SafetyRules = () => {
   const [deleteTarget, setDeleteTarget] = useState<SafetyRule | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  const promptRef = useRef<HTMLTextAreaElement | null>(null)
   const wordListFileRef = useRef<HTMLInputElement | null>(null)
 
   const { handleError, handleBusinessError, showSuccess } = useErrorHandler()
@@ -412,22 +405,6 @@ const SafetyRules = () => {
   const updateField = (field: keyof RuleFormValues, value: string | boolean) => {
     setModalValues((current) => ({ ...current, [field]: value }))
     setModalErrors((current) => ({ ...current, [field]: undefined }))
-  }
-
-  const insertSnippet = (content: string) => {
-    const textarea = promptRef.current
-    if (!textarea) {
-      setModalValues((current) => ({ ...current, prompt: current.prompt + content }))
-      return
-    }
-    const start = textarea.selectionStart ?? modalValues.prompt.length
-    const end = textarea.selectionEnd ?? modalValues.prompt.length
-    const next = modalValues.prompt.slice(0, start) + content + modalValues.prompt.slice(end)
-    setModalValues((current) => ({ ...current, prompt: next }))
-    requestAnimationFrame(() => {
-      textarea.focus()
-      textarea.setSelectionRange(start + content.length, start + content.length)
-    })
   }
 
   const handleImportWordList = (file: File) => {
@@ -996,34 +973,24 @@ const SafetyRules = () => {
                       </Field>
 
                       <Field data-invalid={Boolean(modalErrors.prompt)}>
-                        <div className="flex items-center justify-between">
-                          <FieldLabel htmlFor="rule-prompt" required>
-                            规则提示词
-                          </FieldLabel>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs">
-                                插入片段
-                                <ChevronDownIcon className="size-3.5" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {safetySnippets.map((snippet) => (
-                                <DropdownMenuItem key={snippet.key} onClick={() => insertSnippet(snippet.content)}>
-                                  {snippet.label}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                        <Textarea
-                          id="rule-prompt"
-                          ref={promptRef}
-                          className="min-h-40 text-sm leading-relaxed"
+                        <FieldLabel htmlFor="rule-prompt" required>
+                          规则提示词
+                        </FieldLabel>
+                        <PromptSnippetMenu
+                          snippets={safetySnippets}
                           value={modalValues.prompt}
-                          onChange={(event) => updateField('prompt', event.target.value)}
-                          placeholder="描述该规则的审核标准，例如需要拦截的内容类型与判断依据"
-                        />
+                          onChange={(value) => updateField('prompt', value)}
+                        >
+                          {(textarea) => (
+                            <Textarea
+                              id="rule-prompt"
+                              className="min-h-40 text-sm leading-relaxed"
+                              placeholder="描述该规则的审核标准，例如需要拦截的内容类型与判断依据"
+                              {...textarea}
+                            />
+                          )}
+                        </PromptSnippetMenu>
+                        <FieldDescription>输入 / 可快速插入内置提示词片段</FieldDescription>
                         {modalErrors.prompt ? <FieldError>{modalErrors.prompt}</FieldError> : null}
                       </Field>
                     </>
