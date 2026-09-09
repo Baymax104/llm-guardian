@@ -3,11 +3,11 @@ import type { ApiEnvelope } from '@/types/api'
 /**
  * 安全模块 mock 总开关。
  *
- * true  —— proxies/apiKeys/safetyRules/safetyModels 命名空间走本地 mock 层，
- *          菜单响应注入「模型代理」「安全规则」分组。
- * false —— 恢复真实后端请求（后端实现就绪后置 false 即整体切换）。
+ * false —— proxies/apiKeys/safetyRules/safetyModels 命名空间走真实后端请求，
+ *          菜单由后端 /base/usermenu 下发「模型代理」「安全规则」分组。
+ * true  —— 恢复本地 mock 层（localStorage 持久化 + 菜单注入），作为开发后门。
  */
-export const MOCK_SAFETY_ENABLED = true
+export const MOCK_SAFETY_ENABLED = false
 
 /** 模拟网络延迟（200–400ms），保证加载态可见 */
 export const delay = (ms = 200 + Math.random() * 200): Promise<void> =>
