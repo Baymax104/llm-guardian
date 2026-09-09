@@ -16,6 +16,83 @@ BASE_MENU_TREE = [
         "redirect": None,
         "children": [],
     },
+    # 安全模块（LLM Guardian 1.0）：所有登录用户可见，实体按用户隔离
+    {
+        "id": 20,
+        "name": "模型代理",
+        "path": "/proxy",
+        "icon": "lucide:waypoints",
+        "order": 1,
+        "parent_id": 0,
+        "is_hidden": False,
+        "component": "Layout",
+        "keepalive": False,
+        "redirect": "/proxies",
+        "children": [
+            {
+                "id": 21,
+                "name": "代理管理",
+                "path": "/proxies",
+                "icon": "lucide:arrow-left-right",
+                "order": 1,
+                "parent_id": 20,
+                "is_hidden": False,
+                "component": "/proxies",
+                "keepalive": False,
+                "redirect": None,
+            },
+            {
+                "id": 22,
+                "name": "API Key",
+                "path": "/api-keys",
+                "icon": "lucide:key-round",
+                "order": 2,
+                "parent_id": 20,
+                "is_hidden": False,
+                "component": "/api-keys",
+                "keepalive": False,
+                "redirect": None,
+            },
+        ],
+    },
+    {
+        "id": 30,
+        "name": "安全规则",
+        "path": "/safety",
+        "icon": "lucide:shield-check",
+        "order": 2,
+        "parent_id": 0,
+        "is_hidden": False,
+        "component": "Layout",
+        "keepalive": False,
+        "redirect": "/safety/rules",
+        "children": [
+            {
+                "id": 31,
+                "name": "规则管理",
+                "path": "/safety/rules",
+                "icon": "lucide:scroll-text",
+                "order": 1,
+                "parent_id": 30,
+                "is_hidden": False,
+                "component": "/safety/rules",
+                "keepalive": False,
+                "redirect": None,
+            },
+            {
+                "id": 32,
+                "name": "安全模型",
+                "path": "/safety/models",
+                "icon": "lucide:bot",
+                "order": 2,
+                "parent_id": 30,
+                "is_hidden": False,
+                "component": "/safety/models",
+                "keepalive": False,
+                "redirect": None,
+            },
+        ],
+    },
 ]
 
 ADMIN_MENU_TREE = [
@@ -24,7 +101,7 @@ ADMIN_MENU_TREE = [
         "name": "系统管理",
         "path": "/system",
         "icon": "carbon:gui-management",
-        "order": 1,
+        "order": 3,
         "parent_id": 0,
         "is_hidden": False,
         "component": "Layout",
@@ -119,8 +196,12 @@ ALL_MENU_PATHS, MENU_DESCENDANT_LEAF_PATHS, ASSIGNABLE_MENU_PATHS = _build_menu_
 
 DEFAULT_ROLE_MENU_PATHS = {
     "管理员": sorted(ASSIGNABLE_MENU_PATHS),
-    "普通用户": ["/dashboard"],
+    # 普通用户：工作台 + 安全模块（用户级核心功能）
+    "普通用户": ["/dashboard", "/proxy", "/proxies", "/api-keys", "/safety", "/safety/rules", "/safety/models"],
 }
+
+# 安全模块叶子与分组路径（存量普通用户角色幂等补齐用）
+SAFETY_MODULE_MENU_PATHS = ["/proxy", "/proxies", "/api-keys", "/safety", "/safety/rules", "/safety/models"]
 
 
 def get_assignable_menu_tree() -> list[dict]:

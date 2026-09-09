@@ -3,6 +3,7 @@ from fastapi.middleware import Middleware
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import api_router
+from app.api.proxy_gateway import router as proxy_gateway_router
 from app.core.exceptions import exception_handlers
 from app.settings.config import settings
 from app.utils.log_control import AccessLogMiddleware
@@ -40,6 +41,7 @@ def make_middlewares() -> list[Middleware]:
                 "/docs",
                 "/openapi.json",
                 "/static/",
+                "/proxy/v1/chat/completions",
                 "/api/v1/auditlog/list",
                 "/api/v1/auditlog/detail",
                 "/api/v1/auditlog/delete",
@@ -64,3 +66,5 @@ def register_exceptions(app: FastAPI) -> None:
 def register_routers(app: FastAPI, prefix: str = "/api") -> None:
     """注册所有 API 路由。"""
     app.include_router(api_router, prefix=prefix)
+    # 代理网关端点（OpenAI 兼容，API Key 鉴权，独立于管理 API 前缀）
+    app.include_router(proxy_gateway_router, prefix="/proxy")

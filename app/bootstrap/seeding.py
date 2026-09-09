@@ -21,7 +21,7 @@ from app.repositories.api_repository import ApiRepository
 from app.repositories.role_repository import RoleRepository
 from app.repositories.user_repository import UserRepository
 from app.services.api_admin_service import ApiAdminService
-from app.services.navigation import get_default_role_menu_paths
+from app.services.navigation import SAFETY_MODULE_MENU_PATHS, get_default_role_menu_paths
 from app.services.password_service import PasswordPolicyService
 from app.settings import settings
 from app.utils.log_control import logger
@@ -184,6 +184,12 @@ async def sync_default_role_permissions(role_repository: RoleRepository, api_rep
         if not current_menu_paths:
             role.menu_paths = get_default_role_menu_paths(role_name)
             updated_fields.append("menu_paths")
+        elif role_name == "普通用户":
+            # 存量角色幂等补齐安全模块菜单（LLM Guardian 1.0 用户级核心功能）
+            missing = [path for path in SAFETY_MODULE_MENU_PATHS if path not in current_menu_paths]
+            if missing:
+                role.menu_paths = current_menu_paths + missing
+                updated_fields.append("menu_paths")
 
         if role_name == "管理员" and not current_api_ids:
             role.api_ids = all_api_ids
