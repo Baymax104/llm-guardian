@@ -75,3 +75,12 @@ OpenAI 与 Kimi 同时渲染官方 light/dark 文件，并用现有 Tailwind `da
 ## Open Questions
 
 无阻塞性问题。若未来将项目用于商业发行，应在发布前重新核验各品牌的最新使用条款或取得必要授权。
+
+## 实施修订（归档前同步）
+
+实施过程中资源方案有调整，最终实现与上文原始决策的偏差如下，以本节为准：
+
+- **D1 修订——资源来源改为 lobe-icons 静态包**：未使用各官网 favicon（ICO/PNG）与官方仓库 light/dark 双文件；实际从 MIT 许可、零依赖的 `@lobehub/icons-static-svg@1.95.0` 取得四个品牌 SVG（`openai.svg`、`deepseek.svg`、`kimi.svg`、`zai.svg`）原样纳入 `web/src/assets/providers/`，`SOURCES.md` 记录包版本、MIT 许可与各文件 SHA-256。理由：位图 favicon 在 20px/高 DPI 下锐度不足且无法适配主题，该包提供 viewBox 24×24 矢量且许可清晰。Kimi 采用 Kimi 产品标识（K 标）而非 Moonshot 厂商标识，智谱采用 Z.ai 品牌标识。
+- **D2 修订——asset 描述携带内联 SVG 字符串**：品牌项为单资源 `{kind:'asset', src}`，`src` 是经 Vite `?raw` 导入的内联 SVG 字符串，由 `ProviderIcon` 以 `dangerouslySetInnerHTML` 渲染——`<img>` 无法让 SVG 继承 `currentColor`，内联渲染是单色标识随主题变色的前提；也未引入 light/dark 双资源切换。
+- **D3 修订——主题适配策略**：OpenAI 与 Z.ai 官方标识即单色，SVG `fill=currentColor`，经布局盒 `text-foreground` 随主题呈现深浅；DeepSeek 与 Kimi 官方标识为彩色（如 DeepSeek #4D6BFE、Kimi #1783FF），深浅主题共用品牌原色；未使用 `filter`、改 path 或双文件切换。
+- **D4 修订——尺寸落地值**：布局盒 `size-6`（24px），官方 SVG 统一 `size-5`（20px，需 `!` important 覆盖 Radix Select 的 `[&_svg]:size-4`），`BlocksIcon` 19px / `strokeWidth 1.8` / `text-muted-foreground`。

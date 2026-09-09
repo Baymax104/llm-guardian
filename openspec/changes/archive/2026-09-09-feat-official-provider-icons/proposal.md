@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- 将 OpenAI、DeepSeek、Moonshot Kimi、智谱 GLM 的缩写圆标替换为本地托管的官方图标资源，保持官方比例、颜色和深浅色版本，不裁切、不拉伸、不通过 CSS 改色。
+- 将 OpenAI、DeepSeek、Moonshot Kimi、智谱 GLM 的缩写圆标替换为本地托管的品牌 SVG 资源（来自 MIT 许可的 `@lobehub/icons-static-svg`；Kimi 用产品标识、智谱用 Z.ai 标识），保持原始比例，单色标识以 `currentColor` 适配深浅主题、彩色标识保持品牌原色，不裁切、不拉伸、不通过 CSS 改色。
 - 自定义供应商固定使用现有 `lucide-react` 的 `BlocksIcon`；未知供应商 key 复用该图标作为安全兜底，同时仍显示原始名称或 key。
 - 统一供应商图标的尺寸、占位、文本间距和无障碍语义，覆盖代理列表、安全模型列表，以及两处新建/编辑弹窗中下拉选项和当前选中值。
 - 在供应商目录中以图标元数据替代缩写与徽标色元数据，并收敛为可复用的供应商图标渲染组件。

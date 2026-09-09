@@ -1,7 +1,7 @@
 ## 1. 官方资源与来源记录
 
-- [x] 1.1 从已确认的官方来源取得 OpenAI 黑白 monoblossom SVG、DeepSeek 官网 favicon ICO、Kimi 黑白 K-only SVG、智谱官网 favicon PNG，并以原始文件加入 `web/src/assets/providers/`
-- [x] 1.2 新增供应商资产 `SOURCES.md`，记录每个资源的原始 URL、访问日期、权利归属、仅用于供应商识别及无官方关联或背书声明
+- [x] 1.1 从 MIT 许可的 `@lobehub/icons-static-svg@1.95.0` 取得 OpenAI、DeepSeek、Kimi（Moonshot 产品标识）、Z.ai（智谱）四个品牌 SVG，以原始文件加入 `web/src/assets/providers/`
+- [x] 1.2 新增供应商资产 `SOURCES.md`，记录包版本、MIT 许可、各文件 SHA-256、仅用于供应商识别及无官方关联或背书声明
 - [x] 1.3 核对纳入仓库的文件哈希、画布尺寸和内容与官方来源一致，确认没有裁切、改色、拉伸或 path 重写
 
 ## 2. 供应商图标基础组件
