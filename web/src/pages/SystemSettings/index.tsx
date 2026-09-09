@@ -18,7 +18,7 @@ import api from '@/api'
 import LoginPageImageEditor from '@/components/LoginPageImageEditor'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -42,6 +42,7 @@ type ApplicationFormValues = {
   notification_position: string
   notification_duration: string
   notification_visible_toasts: string
+  proxy_base_url: string
 }
 
 type LoggingFormValues = {
@@ -104,6 +105,7 @@ const defaultApplicationValues: ApplicationFormValues = {
   notification_position: 'top-right',
   notification_duration: '4000',
   notification_visible_toasts: '3',
+  proxy_base_url: '',
 }
 
 const defaultLoginPageImage = '/login-panel-illustration.svg'
@@ -324,6 +326,7 @@ const SystemSettings = () => {
         notification_visible_toasts: String(
           applicationData.notification_visible_toasts || defaultApplicationValues.notification_visible_toasts
         ),
+        proxy_base_url: applicationData.proxy_base_url ?? '',
       })
       setPendingLoginImageFile(null)
       setPendingLoginImagePreviewUrl((current) => {
@@ -422,6 +425,7 @@ const SystemSettings = () => {
       payload.append('notification_position', applicationValues.notification_position || defaultApplicationValues.notification_position)
       payload.append('notification_duration', String(Number(applicationValues.notification_duration)))
       payload.append('notification_visible_toasts', String(Number(applicationValues.notification_visible_toasts)))
+      payload.append('proxy_base_url', applicationValues.proxy_base_url.trim())
       if (pendingLoginImageFile) {
         payload.append('login_page_image_action', 'replace')
         payload.append('login_page_image_file', pendingLoginImageFile)
@@ -450,6 +454,7 @@ const SystemSettings = () => {
         notification_position: data.notification_position || applicationValues.notification_position,
         notification_duration: String(data.notification_duration || applicationValues.notification_duration),
         notification_visible_toasts: String(data.notification_visible_toasts || applicationValues.notification_visible_toasts),
+        proxy_base_url: data.proxy_base_url ?? applicationValues.proxy_base_url.trim(),
       }))
       setPendingLoginImageFile(null)
       setPendingLoginImagePreviewUrl((current) => {
@@ -470,6 +475,7 @@ const SystemSettings = () => {
         notification_position: data.notification_position || applicationValues.notification_position,
         notification_duration: data.notification_duration || Number(applicationValues.notification_duration),
         notification_visible_toasts: data.notification_visible_toasts || Number(applicationValues.notification_visible_toasts),
+        proxy_base_url: data.proxy_base_url ?? applicationValues.proxy_base_url.trim(),
       })
       showSuccess('基础设置已保存')
     } catch (error) {
@@ -737,6 +743,18 @@ const SystemSettings = () => {
                             <FieldLabel htmlFor="system-app-description" required>应用描述</FieldLabel>
                             <Textarea id="system-app-description" value={applicationValues.app_description} onChange={(event) => updateApplicationField('app_description', event.target.value)} aria-invalid={Boolean(applicationErrors.app_description)} />
                             <FieldError>{applicationErrors.app_description}</FieldError>
+                          </Field>
+                          <Field>
+                            <FieldLabel htmlFor="proxy-base-url">代理调用 Base URL</FieldLabel>
+                            <Input
+                              id="proxy-base-url"
+                              value={applicationValues.proxy_base_url}
+                              onChange={(event) => updateApplicationField('proxy_base_url', event.target.value)}
+                              placeholder="可选，例如 https://api.example.com"
+                            />
+                            <FieldDescription>
+                              调用方访问代理网关的对外地址，需以 http:// 或 https:// 开头；留空时使用当前页面地址
+                            </FieldDescription>
                           </Field>
                         </FieldGroup>
                       </CardContent>

@@ -93,8 +93,16 @@ class ApplicationSettingsUpdate(BaseModel):
     )
     notification_duration: int = Field(default=4000, ge=1000, le=60000, description="前端通知显示时长（毫秒）")
     notification_visible_toasts: int = Field(default=3, ge=1, le=10, description="前端同时显示通知数量")
+    proxy_base_url: str = Field(default="", description="代理调用对外 Base URL")
 
-    @field_validator("app_title", "project_name", "app_description", "login_page_image_url", mode="before")
+    @field_validator(
+        "app_title",
+        "project_name",
+        "app_description",
+        "login_page_image_url",
+        "proxy_base_url",
+        mode="before",
+    )
     @classmethod
     def normalize_text(cls, value: object) -> str:
         if value is None:
@@ -110,6 +118,9 @@ class ApplicationSettingsUpdate(BaseModel):
             self.project_name = self.app_title
         if not self.app_description:
             self.app_description = "React FastAPI Admin Description"
+        self.proxy_base_url = self.proxy_base_url.rstrip("/")
+        if self.proxy_base_url and not self.proxy_base_url.startswith(("http://", "https://")):
+            raise ValueError("代理调用 Base URL 必须以 http:// 或 https:// 开头")
         return self
 
 

@@ -289,6 +289,8 @@ export interface ApplicationSettings {
   notification_position: NotificationPosition | string
   notification_duration: number
   notification_visible_toasts: number
+  /** 代理调用对外 Base URL；空串表示回退前端页面 origin */
+  proxy_base_url: string
 }
 
 /** `ApplicationSettingsDetail` */

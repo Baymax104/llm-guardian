@@ -29,6 +29,7 @@ APPLICATION_TEXT_FIELDS = (
     "app_description",
     "login_page_image_mode",
     "notification_position",
+    "proxy_base_url",
 )
 APPLICATION_NUMERIC_FIELDS = (
     "login_page_image_zoom",

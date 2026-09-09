@@ -14,6 +14,7 @@ export const defaultAppMeta: ApplicationSettings = {
   notification_position: 'top-right',
   notification_duration: 4000,
   notification_visible_toasts: 3,
+  proxy_base_url: '',
 }
 
 export const dispatchAppMetaUpdated = (payload: Partial<ApplicationSettings> = {}) => {

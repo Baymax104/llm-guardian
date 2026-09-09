@@ -53,6 +53,7 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { CUSTOM_PROVIDER_KEY, getProvider, llmProviders } from '@/constants/llmProviders'
 import { useErrorHandler } from '@/hooks/useErrorHandler'
+import { useAppMeta } from '@/hooks/useAppMeta'
 import type { ProxyConfig, SafetyRule } from '@/types/api'
 import { cn } from '@/lib/utils'
 
@@ -104,7 +105,7 @@ const validateProxyForm = (values: ProxyFormValues, editing: boolean): ProxyForm
   }
 
   if (!editing && !values.api_key.trim()) {
-    errors.api_key = '请输入上游 API Key'
+    errors.api_key = '请输入模型 API Key'
   }
 
   if (!values.upstream_model.trim()) {
@@ -206,6 +207,7 @@ const Proxies = () => {
   const [selectedRuleIds, setSelectedRuleIds] = useState<Set<number>>(new Set())
 
   const { handleError, handleBusinessError, showSuccess } = useErrorHandler()
+  const appMeta = useAppMeta()
 
   const fetchProxies = useCallback(async () => {
     setLoading(true)
@@ -409,7 +411,9 @@ const Proxies = () => {
   const inputRules = bindingRules.filter((rule) => rule.target === 'input')
   const outputRules = bindingRules.filter((rule) => rule.target === 'output')
   const isCustomProvider = modalValues.provider === CUSTOM_PROVIDER_KEY
-  const endpointUrl = `${window.location.origin}${PROXY_ENDPOINT_PATH}`
+  // 代理网关对外地址：管理员在系统设置-应用标识中配置；留空时回退前端页面 origin
+  const proxyOrigin = (appMeta.proxy_base_url || window.location.origin).replace(/\/+$/, '')
+  const endpointUrl = `${proxyOrigin}${PROXY_ENDPOINT_PATH}`
   const accessCurl = accessTarget
     ? [
         `curl ${endpointUrl} \\`,
@@ -601,19 +605,18 @@ const Proxies = () => {
                 <Input
                   id="proxy-base-url"
                   value={modalValues.base_url}
-                  readOnly={!isCustomProvider}
                   onChange={(event) => updateModalField('base_url', event.target.value)}
                   placeholder="https://..."
                 />
                 <FieldDescription>
-                  {isCustomProvider ? '自定义提供商需输入完整的 OpenAI 兼容地址' : '由所选提供商自动填充'}
+                  {isCustomProvider ? '自定义提供商需输入完整的 OpenAI 兼容地址' : '由所选提供商预填充，可按需修改'}
                 </FieldDescription>
                 {modalErrors.base_url ? <FieldError>{modalErrors.base_url}</FieldError> : null}
               </Field>
 
               <Field data-invalid={Boolean(modalErrors.api_key)}>
                 <FieldLabel htmlFor="proxy-api-key" required={!editingProxy}>
-                  上游 API Key
+                  模型 API Key
                 </FieldLabel>
                 <Input
                   id="proxy-api-key"
@@ -636,7 +639,6 @@ const Proxies = () => {
                   onChange={(event) => updateModalField('upstream_model', event.target.value)}
                   placeholder="如：gpt-4o"
                 />
-                <FieldDescription>转发请求时替换 model 参数的上游模型标识</FieldDescription>
                 {modalErrors.upstream_model ? <FieldError>{modalErrors.upstream_model}</FieldError> : null}
               </Field>
 

@@ -26,6 +26,7 @@ class ApplicationRuntimeSettings(BaseModel):
     notification_position: str = Field(default="top-right", description="前端通知显示位置")
     notification_duration: int = Field(default=4000, ge=1000, le=60000, description="前端通知显示时长（毫秒）")
     notification_visible_toasts: int = Field(default=3, ge=1, le=10, description="前端同时显示通知数量")
+    proxy_base_url: str = Field(default="", description="代理调用对外 Base URL；空串表示回退前端页面 origin")
 
 
 class LoggingRuntimeSettings(BaseModel):

@@ -149,6 +149,44 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         finally:
             system_setting_service.runtime_config.application = ApplicationRuntimeSettings()
 
+    async def test_update_application_settings_normalizes_proxy_base_url(self) -> None:
+        saved_payload: dict = {}
+
+        async def fake_set_value(*, key: str, value: dict, description: str | None = None):
+            saved_payload.clear()
+            saved_payload.update(value)
+            return None
+
+        async def fake_get_value(key: str, default=None):
+            return saved_payload or default
+
+        payload = ApplicationSettingsUpdate(app_title="Hub", proxy_base_url="https://api.example.com/")
+
+        try:
+            with (
+                patch.object(system_setting_service.system_setting_repository, "set_value", new=AsyncMock(side_effect=fake_set_value),
+                ),
+                patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(side_effect=fake_get_value),
+                ),
+            ):
+                data = await system_setting_service.update_application_settings(payload)
+
+            self.assertEqual(saved_payload["proxy_base_url"], "https://api.example.com")
+            self.assertEqual(system_setting_service.runtime_config.application.proxy_base_url, "https://api.example.com")
+            self.assertEqual(data["proxy_base_url"], "https://api.example.com")
+        finally:
+            system_setting_service.runtime_config.application = ApplicationRuntimeSettings()
+
+    def test_application_settings_reject_invalid_proxy_base_url(self) -> None:
+        with self.assertRaises(PydanticValidationError):
+            ApplicationSettingsUpdate(app_title="Hub", proxy_base_url="ftp://example.com")
+        with self.assertRaises(PydanticValidationError):
+            ApplicationSettingsUpdate(app_title="Hub", proxy_base_url="api.example.com")
+
+    def test_application_settings_allows_empty_proxy_base_url(self) -> None:
+        payload = ApplicationSettingsUpdate(app_title="Hub", proxy_base_url="  ")
+        self.assertEqual(payload.proxy_base_url, "")
+
     async def test_update_logging_settings_persists_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}
 
