@@ -77,6 +77,13 @@ TBD - created by archiving change feat-safety-backend. Update Purpose after arch
 - **WHEN** `ai` 规则的 `model_id` 不属于当前用户
 - **THEN** 返回 422
 
+#### Scenario: JSON Schema 配置校验
+
+- **WHEN** json 规则提交的 `config.schema` 不是合法 JSON Schema（`check_schema` 不通过）
+- **THEN** 返回 422，msg 形如「规则配置无效(schema): ...」
+- **WHEN** `config.schema` 缺失或为空对象 `{}` / `null`
+- **THEN** 视为纯格式校验规则，保存成功
+
 #### Scenario: 名称唯一与状态
 
 - **WHEN** 创建/更新使用该用户内已存在的规则名
