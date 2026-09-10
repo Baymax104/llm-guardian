@@ -44,4 +44,13 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
+  {
+    // 第三方移植组件（@ht-rnd/json-schema-editor copy-paste core + UI + 配套基础件）
+    files: ['src/components/ui/json-schema-*.tsx', 'src/lib/json-schema-editor/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'no-useless-assignment': 'off',
+    },
+  },
 ])

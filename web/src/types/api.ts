@@ -468,6 +468,8 @@ export interface LengthConfig {
 
 export interface JsonConfig {
   violate_on: ViolateOn
+  /** 可选 JSON Schema：存在时启用结构校验（后端按 $schema 分派，缺省 Draft 2020-12） */
+  schema?: Record<string, unknown> | null
 }
 
 export interface AiConfig {

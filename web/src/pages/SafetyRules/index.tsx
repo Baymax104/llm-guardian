@@ -36,6 +36,7 @@ import {
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { JsonSchemaEditor } from '@/components/ui/json-schema-editor'
 import {
   Select,
   SelectContent,
@@ -55,6 +56,7 @@ import { useErrorHandler } from '@/hooks/useErrorHandler'
 import type {
   AiConfig,
   AiIntensity,
+  JsonConfig,
   LengthConfig,
   PatternConfig,
   PatternPreset,
@@ -133,13 +135,19 @@ interface RuleFormValues {
   preset: PatternPreset
   regex: string
   max_length: string
+  /** json 规则：校验模式；schema 数据保留在 json_schema，切走不丢失 */
+  json_mode: 'format' | 'schema'
+  /** json 规则：Schema 结构（仅 json_mode === 'schema' 时随 config 提交） */
+  json_schema: Record<string, unknown> | null
   model_id: string
   intensity: AiIntensity
   prompt: string
   violate_on: ViolateOn
 }
 
-type RuleFormErrors = Partial<Record<'name' | 'words' | 'regex' | 'max_length' | 'model_id' | 'prompt', string>>
+type RuleFormErrors = Partial<
+  Record<'name' | 'words' | 'regex' | 'max_length' | 'json_schema' | 'model_id' | 'prompt', string>
+>
 
 const createEmptyRuleForm = (): RuleFormValues => ({
   name: '',
@@ -151,8 +159,10 @@ const createEmptyRuleForm = (): RuleFormValues => ({
   pattern_source: 'predefined',
   preset: 'email',
   regex: '',
-  max_length: '',
-  model_id: '',
+      max_length: '',
+      json_mode: 'format',
+      json_schema: null,
+      model_id: '',
   intensity: 'standard',
   prompt: '',
   violate_on: 'hit',
@@ -200,7 +210,10 @@ const buildFormValues = (rule: SafetyRule): RuleFormValues => {
       break
     }
     case 'json': {
-      values.violate_on = (rule.config as { violate_on: ViolateOn }).violate_on
+      const config = rule.config as JsonConfig
+      values.violate_on = config.violate_on
+      values.json_mode = config.schema ? 'schema' : 'format'
+      values.json_schema = config.schema ?? null
       break
     }
     case 'ai': {
@@ -281,7 +294,10 @@ const buildConfig = (values: RuleFormValues): SafetyRuleConfig => {
     case 'length':
       return { max_length: Number(values.max_length), violate_on: values.violate_on }
     case 'json':
-      return { violate_on: values.violate_on }
+      return {
+        violate_on: values.violate_on,
+        ...(values.json_mode === 'schema' && values.json_schema ? { schema: values.json_schema } : {}),
+      }
     case 'ai':
       return { model_id: Number(values.model_id), intensity: values.intensity, prompt: values.prompt }
   }
@@ -302,11 +318,17 @@ const SafetyRules = () => {
   const [editingRule, setEditingRule] = useState<SafetyRule | null>(null)
   const [models, setModels] = useState<SafetyModel[]>([])
   const [regexBlurred, setRegexBlurred] = useState(false)
+  const [jsonSchemaErrors, setJsonSchemaErrors] = useState<unknown[] | null>(null)
 
   const [deleteTarget, setDeleteTarget] = useState<SafetyRule | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
   const wordListFileRef = useRef<HTMLInputElement | null>(null)
+
+  const handleJsonSchemaErrors = useCallback(
+    (errors: unknown[] | null) => setJsonSchemaErrors(errors),
+    [],
+  )
 
   const { handleError, handleBusinessError, showSuccess } = useErrorHandler()
 
@@ -360,6 +382,7 @@ const SafetyRules = () => {
     setModalErrors({})
     setWizardStep('type')
     setRegexBlurred(false)
+    setJsonSchemaErrors(null)
     setModalVisible(true)
     void fetchModels()
   }
@@ -370,6 +393,7 @@ const SafetyRules = () => {
     setModalErrors({})
     setWizardStep('form')
     setRegexBlurred(false)
+    setJsonSchemaErrors(null)
     setModalVisible(true)
     if (rule.rule_type === 'ai') {
       void fetchModels()
@@ -392,6 +416,8 @@ const SafetyRules = () => {
       preset: 'email',
       regex: '',
       max_length: '',
+  json_mode: 'format',
+  json_schema: null,
       model_id: '',
       intensity: 'standard',
       prompt: '',
@@ -399,10 +425,14 @@ const SafetyRules = () => {
     }))
     setModalErrors({})
     setRegexBlurred(false)
+    setJsonSchemaErrors(null)
     setWizardStep('form')
   }
 
-  const updateField = (field: keyof RuleFormValues, value: string | boolean) => {
+  const updateField = (
+    field: keyof RuleFormValues,
+    value: string | boolean | Record<string, unknown> | null,
+  ) => {
     setModalValues((current) => ({ ...current, [field]: value }))
     setModalErrors((current) => ({ ...current, [field]: undefined }))
   }
@@ -437,6 +467,10 @@ const SafetyRules = () => {
     const errors = validateRuleForm(modalValues)
     if (Object.values(errors).some(Boolean)) {
       setModalErrors(errors)
+      return
+    }
+    if (modalValues.rule_type === 'json' && modalValues.json_mode === 'schema' && jsonSchemaErrors?.length) {
+      setModalErrors({ json_schema: 'Schema 定义存在错误，请修正' })
       return
     }
 
@@ -906,13 +940,61 @@ const SafetyRules = () => {
                   ) : null}
 
                   {modalValues.rule_type === 'json' ? (
-                    <Field>
-                      <FieldLabel>说明</FieldLabel>
-                      <p className="rounded-lg border bg-muted/30 p-3 text-sm leading-relaxed text-muted-foreground">
-                        校验判定对象是否为合法 JSON 文档，解析失败即命中。JSON Schema
-                        结构校验将在后续版本提供。
-                      </p>
-                    </Field>
+                    <>
+                      <Field>
+                        <FieldLabel>校验模式</FieldLabel>
+                        <div className="inline-flex w-fit! rounded-lg border p-0.5">
+                          <button
+                            type="button"
+                            className={cn(
+                              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                              modalValues.json_mode === 'format'
+                                ? 'bg-primary/10 text-primary'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                            onClick={() => updateField('json_mode', 'format')}
+                          >
+                            仅格式校验
+                          </button>
+                          <button
+                            type="button"
+                            className={cn(
+                              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                              modalValues.json_mode === 'schema'
+                                ? 'bg-primary/10 text-primary'
+                                : 'text-muted-foreground hover:text-foreground',
+                            )}
+                            onClick={() => {
+                              updateField('json_mode', 'schema')
+                              if (modalValues.json_schema === null) {
+                                updateField('json_schema', {})
+                              }
+                            }}
+                          >
+                            Schema 结构校验
+                          </button>
+                        </div>
+                        <FieldDescription>
+                          格式校验仅要求合法 JSON；Schema 校验额外要求内容符合下方结构定义
+                        </FieldDescription>
+                      </Field>
+                      {modalValues.json_mode === 'schema' ? (
+                        <Field data-invalid={Boolean(modalErrors.json_schema)}>
+                          <FieldLabel>Schema 结构定义</FieldLabel>
+                          <div className="max-h-72 overflow-y-auto">
+                            <JsonSchemaEditor
+                              defaultValue={modalValues.json_schema ?? {}}
+                              onChange={(schema) =>
+                                updateField('json_schema', schema as Record<string, unknown>)
+                              }
+                              onErrorsChange={handleJsonSchemaErrors}
+                            />
+                          </div>
+                          <FieldDescription>添加字段并配置类型与必填约束</FieldDescription>
+                          {modalErrors.json_schema ? <FieldError>{modalErrors.json_schema}</FieldError> : null}
+                        </Field>
+                      ) : null}
+                    </>
                   ) : null}
 
                   {modalValues.rule_type === 'ai' ? (
