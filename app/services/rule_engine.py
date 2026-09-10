@@ -8,11 +8,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 
 import ahocorasick
+from jsonschema.validators import validator_for
 
 from app.models.enums import PatternPreset
+
+logger = logging.getLogger(__name__)
 
 # 预定义模式（search 语义：文本包含即命中）
 PREDEFINED_PATTERNS: dict[str, str] = {
@@ -66,10 +70,33 @@ def _match_length(config: dict, text: str) -> bool:
 
 def _match_json(config: dict, text: str) -> bool:
     try:
-        json.loads(text)
+        parsed = json.loads(text)
     except (json.JSONDecodeError, TypeError):
         return True
-    return False
+
+    schema = config.get("schema")
+    if not schema:
+        return False
+
+    # 编辑器产出的 $schema 常为 http://json-schema.org/... 而 jsonschema 注册表仅收录
+    # https 形态；先做协议规范化再探测，避免合法声明被误判为未知而 fail-open
+    if isinstance(schema, dict) and isinstance(schema.get("$schema"), str):
+        schema = {**schema, "$schema": re.sub(r"^http://json-schema\.org/", "https://json-schema.org/", schema["$schema"])}
+
+    # 无法识别的 $schema 声明按未命中处理（fail-open；validator_for 显式 default 时不告警）
+    if isinstance(schema, dict) and "$schema" in schema:
+        validator_cls = validator_for(schema, default=None)
+        if validator_cls is None:
+            logger.warning("json schema validation skipped: unknown $schema %s", schema["$schema"])
+            return False
+    else:
+        validator_cls = validator_for(schema)
+
+    try:
+        return not validator_cls(schema).is_valid(parsed)
+    except Exception:  # noqa: BLE001 - schema 元数据异常不影响主链路
+        logger.warning("json schema validation skipped due to schema error")
+        return False
 
 
 _BASIC_MATCHERS = {

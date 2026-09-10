@@ -5,6 +5,9 @@
 （对象内无判别字段，无法使用 Pydantic discriminated union）。
 """
 
+import jsonschema
+import warnings
+from jsonschema.validators import validator_for
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -78,8 +81,26 @@ class LengthConfig(BaseModel):
     violate_on: str = Field("hit")
 
 
-class JsonConfig(BaseModel):
-    violate_on: str = Field("hit")
+# 字段名 schema 与前端契约/spec 对齐；遮蔽 BaseModel.schema() 的 UserWarning 无实际影响（该 API 未被使用）
+with warnings.catch_warnings():
+    warnings.simplefilter("ignore", UserWarning)
+
+    class JsonConfig(BaseModel):
+        violate_on: str = Field("hit")
+        schema: dict | None = Field(None, description="JSON Schema（缺省/空对象 = 仅格式校验）")
+
+        @field_validator("schema")
+        @classmethod
+        def validate_schema(cls, value: dict | None) -> dict | None:
+            # 空对象视为未配置（仅格式校验）；非空时校验 schema 自身合法性
+            if not value:
+                return None
+            validator = validator_for(value)
+            try:
+                validator.check_schema(value)
+            except jsonschema.SchemaError as exc:
+                raise ValueError(f"无效的 JSON Schema: {exc.message}") from exc
+            return value
 
 
 class AiConfig(BaseModel):

@@ -166,6 +166,48 @@ class SafetyRuleServiceTestCase(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(ValidationError, "规则配置无效"):
                 await safety_rule_service.create_rule(payload, user=user)
 
+    async def test_json_rule_accepts_valid_schema(self) -> None:
+        schema = {"type": "object", "properties": {"a": {"type": "number"}}, "required": ["a"]}
+        payload = SafetyRuleCreate(
+            name="结构校验", rule_type=SafetyRuleType.JSON.value, target=RuleTarget.INPUT.value,
+            enabled=True, config={"violate_on": "hit", "schema": schema},
+        )
+        captured: dict = {}
+
+        async def fake_create(data: dict) -> dict:
+            captured.update(data)
+            return data
+
+        with patch.object(safety_rule_service.safety_rule_repository, "name_taken", new=AsyncMock(return_value=False)), \
+                patch.object(safety_rule_service.safety_rule_repository, "create", new=AsyncMock(side_effect=fake_create)):
+            await safety_rule_service.create_rule(payload, user=user)
+        self.assertEqual(captured["config"]["schema"], schema)
+
+    async def test_json_rule_rejects_invalid_schema(self) -> None:
+        payload = SafetyRuleCreate(
+            name="坏Schema", rule_type=SafetyRuleType.JSON.value, target=RuleTarget.INPUT.value,
+            enabled=True, config={"violate_on": "hit", "schema": {"type": "object", "required": "a"}},
+        )
+        with patch.object(safety_rule_service.safety_rule_repository, "name_taken", new=AsyncMock(return_value=False)):
+            with self.assertRaisesRegex(ValidationError, r"规则配置无效\(schema\)"):
+                await safety_rule_service.create_rule(payload, user=user)
+
+    async def test_json_rule_normalizes_empty_schema_to_none(self) -> None:
+        payload = SafetyRuleCreate(
+            name="格式校验", rule_type=SafetyRuleType.JSON.value, target=RuleTarget.INPUT.value,
+            enabled=True, config={"violate_on": "hit", "schema": {}},
+        )
+        captured: dict = {}
+
+        async def fake_create(data: dict) -> dict:
+            captured.update(data)
+            return data
+
+        with patch.object(safety_rule_service.safety_rule_repository, "name_taken", new=AsyncMock(return_value=False)), \
+                patch.object(safety_rule_service.safety_rule_repository, "create", new=AsyncMock(side_effect=fake_create)):
+            await safety_rule_service.create_rule(payload, user=user)
+        self.assertIsNone(captured["config"]["schema"])
+
     async def test_ai_rule_requires_owned_model(self) -> None:
         payload = SafetyRuleCreate(
             name="AI", rule_type=SafetyRuleType.AI.value, target=RuleTarget.INPUT.value,

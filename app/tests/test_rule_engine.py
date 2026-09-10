@@ -61,6 +61,53 @@ class RuleEngineLengthJsonTestCase(unittest.TestCase):
         self.assertTrue(evaluate_basic_rule("json", config, "not-json"))
         self.assertFalse(evaluate_basic_rule("json", config, '{"a": 1}'))
 
+    def test_json_schema_pass(self) -> None:
+        config = {"violate_on": "hit", "schema": {"type": "object", "properties": {"a": {"type": "number"}}, "required": ["a"]}}
+        self.assertFalse(evaluate_basic_rule("json", config, '{"a": 1}'))
+
+    def test_json_schema_fail_missing_required(self) -> None:
+        config = {"violate_on": "hit", "schema": {"type": "object", "required": ["a"]}}
+        self.assertTrue(evaluate_basic_rule("json", config, '{"b": 1}'))
+
+    def test_json_schema_fail_type_mismatch(self) -> None:
+        config = {"violate_on": "hit", "schema": {"type": "object", "properties": {"a": {"type": "string"}}}}
+        self.assertTrue(evaluate_basic_rule("json", config, '{"a": 1}'))
+
+    def test_json_schema_invalid_json_still_hits(self) -> None:
+        config = {"violate_on": "hit", "schema": {"type": "object"}}
+        self.assertTrue(evaluate_basic_rule("json", config, "not-json"))
+
+    def test_json_schema_nested_required(self) -> None:
+        config = {
+            "violate_on": "hit",
+            "schema": {
+                "type": "object",
+                "properties": {"user": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+                "required": ["user"],
+            },
+        }
+        self.assertTrue(evaluate_basic_rule("json", config, '{"user": {"age": 1}}'))
+        self.assertFalse(evaluate_basic_rule("json", config, '{"user": {"name": "a"}}'))
+
+    def test_json_schema_empty_dict_means_format_only(self) -> None:
+        config = {"violate_on": "hit", "schema": {}}
+        self.assertFalse(evaluate_basic_rule("json", config, '{"a": 1}'))
+        self.assertTrue(evaluate_basic_rule("json", config, "bad"))
+
+    def test_json_schema_unknown_dollar_schema_fails_open(self) -> None:
+        config = {"violate_on": "hit", "schema": {"$schema": "https://example.com/unknown", "type": "object", "required": ["a"]}}
+        # 未知 $schema 声明按未命中处理（fail-open）
+        self.assertFalse(evaluate_basic_rule("json", config, '{"b": 1}'))
+
+    def test_json_schema_http_dollar_schema_normalized(self) -> None:
+        # 编辑器产出的 $schema 为 http URI（注册表仅收录 https），应规范化后正常校验
+        config = {
+            "violate_on": "hit",
+            "schema": {"$schema": "http://json-schema.org/draft/2020-12/schema", "type": "object", "required": ["a"]},
+        }
+        self.assertTrue(evaluate_basic_rule("json", config, '{"b": 1}'))
+        self.assertFalse(evaluate_basic_rule("json", config, '{"a": 1}'))
+
     def test_unknown_rule_type_no_violation(self) -> None:
         self.assertFalse(evaluate_basic_rule("unknown", {}, "text"))
 

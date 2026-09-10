@@ -23,6 +23,7 @@ dependencies = [
     "dependency-injector>=4.45",
     "pyahocorasick>=2.3.1",
     "httpx>=0.28.1",
+    "jsonschema>=4.26.0",
 ]
 
 [build-system]
