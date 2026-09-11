@@ -100,13 +100,14 @@ type TabItem = {
 }
 
 const DEFAULT_TAB: TabItem = {
-  key: '/dashboard',
-  label: '工作台',
+  key: '/',
+  label: '仪表盘',
   closable: false,
 }
 
 const DEFAULT_BREADCRUMB_LABELS: Record<string, string> = {
-  '/dashboard': '工作台',
+  '/': '仪表盘',
+  '/dashboard': '系统概览',
   '/profile': '个人中心',
   '/system/settings': '系统设置',
 }

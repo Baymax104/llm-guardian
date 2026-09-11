@@ -33,7 +33,6 @@ type ApplicationFormValues = {
   app_title: string
   project_name: string
   app_description: string
-  environment: string
   login_page_image_url: string
   login_page_image_mode: string
   login_page_image_zoom: number
@@ -43,6 +42,7 @@ type ApplicationFormValues = {
   notification_duration: string
   notification_visible_toasts: string
   proxy_base_url: string
+  timezone: string
 }
 
 type LoggingFormValues = {
@@ -96,7 +96,6 @@ const defaultApplicationValues: ApplicationFormValues = {
   app_title: 'React FastAPI Admin',
   project_name: 'React FastAPI Admin',
   app_description: 'React FastAPI Admin Description',
-  environment: 'dev',
   login_page_image_url: '',
   login_page_image_mode: 'contain',
   login_page_image_zoom: LOGIN_PAGE_IMAGE_DEFAULT_TRANSFORM.zoom,
@@ -106,6 +105,7 @@ const defaultApplicationValues: ApplicationFormValues = {
   notification_duration: '4000',
   notification_visible_toasts: '3',
   proxy_base_url: '',
+  timezone: 'Asia/Shanghai',
 }
 
 const defaultLoginPageImage = '/login-panel-illustration.svg'
@@ -124,6 +124,40 @@ const notificationPositionOptions = [
   { value: 'bottom-center', label: '底部居中' },
   { value: 'bottom-right', label: '右下角' },
 ]
+
+const FALLBACK_TIMEZONES = [
+  'Asia/Shanghai',
+  'UTC',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Tokyo',
+  'Asia/Singapore',
+]
+
+const formatTimezoneOffset = (timeZone: string): string => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'shortOffset' }).formatToParts(new Date())
+    return (parts.find((part) => part.type === 'timeZoneName')?.value || '').replace('GMT', 'UTC')
+  } catch {
+    return ''
+  }
+}
+
+const getTimezoneOptions = (): Array<{ value: string; label: string }> => {
+  const supportedValuesOf = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf
+  const zones =
+    typeof supportedValuesOf === 'function' ? supportedValuesOf.call(Intl, 'timeZone') : []
+  const list = zones.length > 0 ? zones : FALLBACK_TIMEZONES
+  return list.map((zone) => {
+    const offset = formatTimezoneOffset(zone)
+    return { value: zone, label: offset ? `${zone}（${offset}）` : zone }
+  })
+}
+
+const timezoneOptions = getTimezoneOptions()
+
 
 const defaultLoggingValues: LoggingFormValues = {
   log_retention_days: '7',
@@ -311,7 +345,6 @@ const SystemSettings = () => {
         app_title: applicationData.app_title || defaultApplicationValues.app_title,
         project_name: applicationData.project_name || defaultApplicationValues.project_name,
         app_description: applicationData.app_description || defaultApplicationValues.app_description,
-        environment: applicationData.environment || defaultApplicationValues.environment,
         login_page_image_url: applicationData.login_page_image_url || '',
         login_page_image_mode: applicationData.login_page_image_mode || defaultApplicationValues.login_page_image_mode,
         login_page_image_zoom: Number(applicationData.login_page_image_zoom ?? defaultApplicationValues.login_page_image_zoom),
@@ -327,6 +360,7 @@ const SystemSettings = () => {
           applicationData.notification_visible_toasts || defaultApplicationValues.notification_visible_toasts
         ),
         proxy_base_url: applicationData.proxy_base_url ?? '',
+        timezone: applicationData.timezone || defaultApplicationValues.timezone,
       })
       setPendingLoginImageFile(null)
       setPendingLoginImagePreviewUrl((current) => {
@@ -426,6 +460,7 @@ const SystemSettings = () => {
       payload.append('notification_duration', String(Number(applicationValues.notification_duration)))
       payload.append('notification_visible_toasts', String(Number(applicationValues.notification_visible_toasts)))
       payload.append('proxy_base_url', applicationValues.proxy_base_url.trim())
+      payload.append('timezone', applicationValues.timezone || defaultApplicationValues.timezone)
       if (pendingLoginImageFile) {
         payload.append('login_page_image_action', 'replace')
         payload.append('login_page_image_file', pendingLoginImageFile)
@@ -455,6 +490,7 @@ const SystemSettings = () => {
         notification_duration: String(data.notification_duration || applicationValues.notification_duration),
         notification_visible_toasts: String(data.notification_visible_toasts || applicationValues.notification_visible_toasts),
         proxy_base_url: data.proxy_base_url ?? applicationValues.proxy_base_url.trim(),
+        timezone: data.timezone || applicationValues.timezone,
       }))
       setPendingLoginImageFile(null)
       setPendingLoginImagePreviewUrl((current) => {
@@ -476,6 +512,7 @@ const SystemSettings = () => {
         notification_duration: data.notification_duration || Number(applicationValues.notification_duration),
         notification_visible_toasts: data.notification_visible_toasts || Number(applicationValues.notification_visible_toasts),
         proxy_base_url: data.proxy_base_url ?? applicationValues.proxy_base_url.trim(),
+        timezone: data.timezone || applicationValues.timezone,
       })
       showSuccess('基础设置已保存')
     } catch (error) {
@@ -649,7 +686,7 @@ const SystemSettings = () => {
 
   const statusBadges = useMemo<{ label: string; value: string }[]>(
     () => [
-      { label: '当前环境', value: applicationValues.environment || defaultApplicationValues.environment },
+      { label: '系统时区', value: applicationValues.timezone || defaultApplicationValues.timezone },
       { label: '登录页图片', value: pendingLoginImageFile ? '待保存' : (applicationValues.login_page_image_url ? '已自定义' : '默认插画') },
       {
         label: '图片模式',
@@ -670,7 +707,7 @@ const SystemSettings = () => {
       { label: '存储模式', value: provider === 'oss' ? '对象存储' : '本地存储' },
     ],
     [
-      applicationValues.environment,
+      applicationValues.timezone,
       applicationValues.login_page_image_url,
       applicationValues.login_page_image_mode,
       applicationValues.login_page_image_zoom,
@@ -725,7 +762,7 @@ const SystemSettings = () => {
                           <AppWindowIcon className="size-4" />
                           应用标识
                         </CardTitle>
-                        <CardDescription>影响工作台、OpenAPI 标题和服务基础信息展示</CardDescription>
+                        <CardDescription>影响系统概览、OpenAPI 标题和服务基础信息展示</CardDescription>
                       </CardHeader>
                       <CardContent>
                         <FieldGroup className="grid gap-4">
@@ -744,18 +781,6 @@ const SystemSettings = () => {
                             <Textarea id="system-app-description" value={applicationValues.app_description} onChange={(event) => updateApplicationField('app_description', event.target.value)} aria-invalid={Boolean(applicationErrors.app_description)} />
                             <FieldError>{applicationErrors.app_description}</FieldError>
                           </Field>
-                          <Field>
-                            <FieldLabel htmlFor="proxy-base-url">代理调用 Base URL</FieldLabel>
-                            <Input
-                              id="proxy-base-url"
-                              value={applicationValues.proxy_base_url}
-                              onChange={(event) => updateApplicationField('proxy_base_url', event.target.value)}
-                              placeholder="可选，例如 https://api.example.com"
-                            />
-                            <FieldDescription>
-                              调用方访问代理网关的对外地址，需以 http:// 或 https:// 开头；留空时使用当前页面地址
-                            </FieldDescription>
-                          </Field>
                         </FieldGroup>
                       </CardContent>
                     </Card>
@@ -768,16 +793,40 @@ const SystemSettings = () => {
                         </CardTitle>
                         <CardDescription>调试模式会影响日志级别和诊断输出，通知相关设置会立即影响全局提示</CardDescription>
                       </CardHeader>
-                      <CardContent className="flex flex-col gap-4">
-                        <Field>
-                          <FieldLabel htmlFor="application-environment">当前环境</FieldLabel>
-                          <Input
-                            id="application-environment"
-                            value={applicationValues.environment}
-                            disabled
-                            readOnly
-                          />
-                        </Field>
+                       <CardContent className="flex flex-col gap-4">
+                         <Field>
+                           <FieldLabel htmlFor="proxy-base-url">代理调用 Base URL</FieldLabel>
+                           <Input
+                             id="proxy-base-url"
+                             value={applicationValues.proxy_base_url}
+                             onChange={(event) => updateApplicationField('proxy_base_url', event.target.value)}
+                             placeholder="可选，例如 https://api.example.com"
+                           />
+                           <FieldDescription>
+                             调用方访问代理网关的对外地址，需以 http:// 或 https:// 开头；留空时使用当前页面地址
+                           </FieldDescription>
+                         </Field>
+                         <Field>
+                           <FieldLabel htmlFor="system-timezone">系统时区</FieldLabel>
+                           <Select
+                             value={applicationValues.timezone}
+                             onValueChange={(value) => updateApplicationField('timezone', value)}
+                           >
+                             <SelectTrigger id="system-timezone" className="w-full">
+                               <SelectValue placeholder="请选择系统时区" />
+                             </SelectTrigger>
+                             <SelectContent>
+                               <SelectGroup>
+                                 {timezoneOptions.map((item) => (
+                                   <SelectItem key={item.value} value={item.value}>
+                                     {item.label}
+                                   </SelectItem>
+                                 ))}
+                               </SelectGroup>
+                             </SelectContent>
+                           </Select>
+                           <FieldDescription>用于仪表盘等页面的时间展示时区</FieldDescription>
+                         </Field>
                         <Field>
                           <FieldLabel htmlFor="notification-position">通知显示位置</FieldLabel>
                           <Select

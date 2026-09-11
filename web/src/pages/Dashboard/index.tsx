@@ -463,8 +463,6 @@ const Dashboard = () => {
     badgeVariant: statusDistributionStyleMap[item.key]?.badgeVariant || 'outline',
     color: statusDistributionStyleMap[item.key]?.color || 'var(--color-chart-2)',
   }))
-  const environment = system.environment || 'unknown'
-  const environmentVariant: BadgeVariant = String(environment).toLowerCase() === 'prod' ? 'destructive' : 'secondary'
   const chartActivityTotal = moduleActivity.reduce((sum, item) => sum + item.count, 0)
 
   const statistics: Array<{
@@ -519,7 +517,6 @@ const Dashboard = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={environmentVariant}>环境 {environment}</Badge>
           <Badge variant="outline">版本 {system.version || '0.0.0'}</Badge>
           <Badge variant="outline">数据库 {system.database || 'sqlite'}</Badge>
         </div>

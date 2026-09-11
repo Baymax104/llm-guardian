@@ -291,11 +291,8 @@ export interface ApplicationSettings {
   notification_visible_toasts: number
   /** 代理调用对外 Base URL；空串表示回退前端页面 origin */
   proxy_base_url: string
-}
-
-/** `ApplicationSettingsDetail` */
-export interface ApplicationSettingsDetail extends ApplicationSettings {
-  environment: string
+  /** 系统时区（IANA 名称），用于前端时间展示 */
+  timezone: string
 }
 
 /** `LoggingRuntimeSettings` */
@@ -366,7 +363,6 @@ export interface OverviewSummary {
 export interface OverviewSystemMeta {
   app_title?: string
   version?: string
-  environment?: string
   database?: string
   [key: string]: unknown
 }
@@ -523,4 +519,73 @@ export type SafetyModelUpdatePayload = SafetyModelCreatePayload & { id: number }
 /** 代理-规则绑定 */
 export interface ProxyRuleBinding {
   rule_ids: number[]
+}
+
+/** 仪表盘时间范围 */
+export type DashboardRange = '24h' | '7d' | '30d'
+
+/** 仪表盘 KPI 指标 */
+export interface DashboardKpi {
+  total: number
+  blocked: number
+  avg_duration_ms: number
+  blocked_rate: number
+}
+
+/** 趋势分桶（时间正序） */
+export interface TrendBucket {
+  label: string
+  total: number
+  blocked: number
+}
+
+/** 按代理聚合 Top N */
+export interface ProxyTopItem {
+  proxy_id: number
+  proxy_name: string
+  total: number
+  blocked: number
+}
+
+/** 按规则聚合 Top N（拦截归因） */
+export interface RuleTopItem {
+  rule_id: number
+  rule_name: string
+  count: number
+}
+
+/** 仪表盘统计聚合数据 */
+export interface DashboardStats {
+  range: DashboardRange
+  kpi: DashboardKpi
+  trend: TrendBucket[]
+  proxy_top: ProxyTopItem[]
+  rule_top: RuleTopItem[]
+}
+
+/** 调用结果（call_log.outcome） */
+export type CallOutcome = 'success' | 'blocked' | 'upstream_error'
+
+/** 调用明细行 */
+export interface CallLogItem {
+  id: number
+  proxy_id: number
+  proxy_name: string
+  api_key_id: number | null
+  stream: boolean
+  outcome: CallOutcome
+  blocked_rule_id: number | null
+  blocked_rule_name: string | null
+  duration_ms: number
+  error_message: string | null
+  created_at: string
+}
+
+/** 调用明细分页响应 */
+export interface CallLogPage {
+  data: CallLogItem[]
+  total: number
+  page_size: number
+  has_more: boolean
+  next_cursor: string | null
 }

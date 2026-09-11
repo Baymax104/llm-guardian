@@ -17,10 +17,12 @@ import type {
   ApiTagOption,
   ApiUpdatePayload,
   ApplicationSettings,
-  ApplicationSettingsDetail,
   ApplicationSettingsUpdate,
   AuditLogItem,
   AuditLogStatistics,
+  CallLogPage,
+  DashboardRange,
+  DashboardStats,
   LoggingSettings,
   LoggingSettingsUpdate,
   LoginPayload,
@@ -99,7 +101,7 @@ export default {
 
     // System settings APIs.
     systemSettings: {
-        getApplicationSettings: (): Promise<ApiEnvelope<ApplicationSettingsDetail>> =>
+        getApplicationSettings: (): Promise<ApiEnvelope<ApplicationSettings>> =>
             http.get('/system_settings/application'),
         updateApplicationSettings: (data: ApplicationSettingsUpdate | FormData = {}): Promise<ApiEnvelope<unknown>> =>
             http.post('/system_settings/application', data, multipartConfig(data)),
@@ -254,5 +256,13 @@ export default {
             MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.update(data) : http.post('/safety_models/update', data),
         delete: (data: { model_id: number }): Promise<ApiEnvelope<unknown>> =>
             MOCK_SAFETY_ENABLED ? mockSafetyModelsApi.delete(data) : http.delete('/safety_models/delete', { params: data }),
+    },
+
+    // Business dashboard APIs（LLM Guardian 1.2，仅真实后端）.
+    dashboards: {
+        getStats: (range: DashboardRange = '7d'): Promise<ApiEnvelope<DashboardStats>> =>
+            http.get('/dashboard/stats', { params: { range } }),
+        getLogs: (page_size = 10, cursor?: string | null): Promise<ApiEnvelope<CallLogPage>> =>
+            http.get('/dashboard/logs', { params: { page_size, ...(cursor ? { cursor } : {}) } }),
     },
 }

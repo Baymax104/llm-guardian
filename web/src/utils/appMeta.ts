@@ -15,6 +15,7 @@ export const defaultAppMeta: ApplicationSettings = {
   notification_duration: 4000,
   notification_visible_toasts: 3,
   proxy_base_url: '',
+  timezone: 'Asia/Shanghai',
 }
 
 export const dispatchAppMetaUpdated = (payload: Partial<ApplicationSettings> = {}) => {

@@ -3,13 +3,13 @@ import { Suspense, lazy } from 'react'
 import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router-dom'
 
-import HomeRedirect from '@/components/HomeRedirect'
 import LoginRedirect from '@/components/LoginRedirect'
 import PermissionRoute from '@/components/PermissionRoute'
 import ProtectedRoute from '@/components/ProtectedRoute'
 
 const Layout = lazy(() => import('@/components/Layout'))
 const Login = lazy(() => import('@/pages/Login'))
+const Home = lazy(() => import('@/pages/Home'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const AuditLog = lazy(() => import('@/pages/AuditLog'))
 const Profile = lazy(() => import('@/pages/Profile'))
@@ -50,7 +50,11 @@ const router = createBrowserRouter([
     children: [
       {
         index: true,
-        element: <HomeRedirect />,
+        element: (
+          <PermissionRoute requiredPath="/">
+            {withSuspense(<Home />)}
+          </PermissionRoute>
+        ),
       },
       {
         path: 'dashboard',
