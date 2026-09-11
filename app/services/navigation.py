@@ -3,15 +3,16 @@ from __future__ import annotations
 from copy import deepcopy
 
 BASE_MENU_TREE = [
+    # 业务仪表盘（LLM Guardian 1.2）：所有登录用户可见，展示本人调用统计
     {
-        "id": 1,
-        "name": "工作台",
-        "path": "/dashboard",
+        "id": 40,
+        "name": "仪表盘",
+        "path": "/",
         "icon": "material-symbols:dashboard-outline",
         "order": 0,
         "parent_id": 0,
         "is_hidden": False,
-        "component": "/dashboard",
+        "component": "/",
         "keepalive": False,
         "redirect": None,
         "children": [],
@@ -106,8 +107,20 @@ ADMIN_MENU_TREE = [
         "is_hidden": False,
         "component": "Layout",
         "keepalive": False,
-        "redirect": "/system/users",
+        "redirect": "/dashboard",
         "children": [
+            {
+                "id": 1,
+                "name": "系统概览",
+                "path": "/dashboard",
+                "icon": "material-symbols:dashboard-outline",
+                "order": 0,
+                "parent_id": 10,
+                "is_hidden": False,
+                "component": "/dashboard",
+                "keepalive": False,
+                "redirect": None,
+            },
             {
                 "id": 11,
                 "name": "用户管理",
@@ -196,8 +209,8 @@ ALL_MENU_PATHS, MENU_DESCENDANT_LEAF_PATHS, ASSIGNABLE_MENU_PATHS = _build_menu_
 
 DEFAULT_ROLE_MENU_PATHS = {
     "管理员": sorted(ASSIGNABLE_MENU_PATHS),
-    # 普通用户：工作台 + 安全模块（用户级核心功能）
-    "普通用户": ["/dashboard", "/proxy", "/proxies", "/api-keys", "/safety", "/safety/rules", "/safety/models"],
+    # 普通用户：仪表盘 + 安全模块（用户级核心功能）；工作台已迁入系统管理（1.2）
+    "普通用户": ["/", "/proxy", "/proxies", "/api-keys", "/safety", "/safety/rules", "/safety/models"],
 }
 
 # 安全模块叶子与分组路径（存量普通用户角色幂等补齐用）

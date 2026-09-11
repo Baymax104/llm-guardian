@@ -94,6 +94,7 @@ class ApplicationSettingsUpdate(BaseModel):
     notification_duration: int = Field(default=4000, ge=1000, le=60000, description="前端通知显示时长（毫秒）")
     notification_visible_toasts: int = Field(default=3, ge=1, le=10, description="前端同时显示通知数量")
     proxy_base_url: str = Field(default="", description="代理调用对外 Base URL")
+    timezone: str = Field(default="Asia/Shanghai", description="系统展示时区（IANA 名称）")
 
     @field_validator(
         "app_title",
@@ -101,6 +102,7 @@ class ApplicationSettingsUpdate(BaseModel):
         "app_description",
         "login_page_image_url",
         "proxy_base_url",
+        "timezone",
         mode="before",
     )
     @classmethod
@@ -121,11 +123,9 @@ class ApplicationSettingsUpdate(BaseModel):
         self.proxy_base_url = self.proxy_base_url.rstrip("/")
         if self.proxy_base_url and not self.proxy_base_url.startswith(("http://", "https://")):
             raise ValueError("代理调用 Base URL 必须以 http:// 或 https:// 开头")
+        if not self.timezone:
+            raise ValueError("系统时区不能为空")
         return self
-
-
-class ApplicationSettingsDetail(ApplicationSettingsUpdate):
-    environment: str = Field(..., description="当前运行环境")
 
 
 class SecuritySettingsUpdate(BaseModel):

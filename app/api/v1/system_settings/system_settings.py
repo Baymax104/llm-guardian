@@ -30,6 +30,7 @@ APPLICATION_TEXT_FIELDS = (
     "login_page_image_mode",
     "notification_position",
     "proxy_base_url",
+    "timezone",
 )
 APPLICATION_NUMERIC_FIELDS = (
     "login_page_image_zoom",

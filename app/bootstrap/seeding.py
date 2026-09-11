@@ -184,11 +184,21 @@ async def sync_default_role_permissions(role_repository: RoleRepository, api_rep
         if not current_menu_paths:
             role.menu_paths = get_default_role_menu_paths(role_name)
             updated_fields.append("menu_paths")
+        elif role_name == "管理员":
+            # LLM Guardian 1.2：管理员角色幂等补齐仪表盘叶子（超管菜单渲染不受影响，此处保障被赋该角色的普通超管标记用户）
+            if "/" not in current_menu_paths:
+                role.menu_paths = sorted(set(current_menu_paths) | {"/"})
+                updated_fields.append("menu_paths")
         elif role_name == "普通用户":
             # 存量角色幂等补齐安全模块菜单（LLM Guardian 1.0 用户级核心功能）
             missing = [path for path in SAFETY_MODULE_MENU_PATHS if path not in current_menu_paths]
-            if missing:
-                role.menu_paths = current_menu_paths + missing
+            # LLM Guardian 1.2：工作台迁入系统管理（改系统概览），普通用户首页切换为仪表盘
+            migrated = [path for path in current_menu_paths if path != "/dashboard"]
+            if "/" not in migrated:
+                migrated.insert(0, "/")
+            next_paths = migrated + missing
+            if next_paths != current_menu_paths:
+                role.menu_paths = next_paths
                 updated_fields.append("menu_paths")
 
         if role_name == "管理员" and not current_api_ids:

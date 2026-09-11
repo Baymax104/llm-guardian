@@ -155,7 +155,6 @@ class OverviewService:
             "system": {
                 "app_title": self.runtime_config.application.app_title,
                 "version": settings.VERSION,
-                "environment": settings.APP_ENV,
                 "database": settings.DB_CONNECTION,
                 "access_log_enabled": settings.LOG_ENABLE_ACCESS_LOG,
                 "startup_side_effects_enabled": False,

@@ -38,7 +38,8 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
         for key, value in expected.items():
             self.assertEqual(data[key], value)
         self.assertNotIn("debug", data)
-        self.assertEqual(data["environment"], settings.APP_ENV)
+        self.assertNotIn("environment", data)
+        self.assertEqual(data["timezone"], "Asia/Shanghai")
 
     async def test_get_logging_settings_defaults_to_runtime_settings(self) -> None:
         with patch.object(system_setting_service.system_setting_repository, "get_value", new=AsyncMock(return_value=None),
@@ -186,6 +187,14 @@ class SystemSettingServiceTestCase(unittest.IsolatedAsyncioTestCase):
     def test_application_settings_allows_empty_proxy_base_url(self) -> None:
         payload = ApplicationSettingsUpdate(app_title="Hub", proxy_base_url="  ")
         self.assertEqual(payload.proxy_base_url, "")
+
+    def test_application_settings_normalizes_timezone(self) -> None:
+        payload = ApplicationSettingsUpdate(app_title="Hub", timezone="  America/New_York  ")
+        self.assertEqual(payload.timezone, "America/New_York")
+
+    def test_application_settings_reject_empty_timezone(self) -> None:
+        with self.assertRaises(PydanticValidationError):
+            ApplicationSettingsUpdate(app_title="Hub", timezone="   ")
 
     async def test_update_logging_settings_persists_and_applies_runtime_payload(self) -> None:
         saved_payload: dict = {}

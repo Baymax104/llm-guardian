@@ -124,19 +124,27 @@ class AuthServiceRefreshTokenTestCase(unittest.IsolatedAsyncioTestCase):
         with patch.object(
             auth_service.role_repository,
             "list_permissions_for_user",
-            new=AsyncMock(return_value={"menu_paths": ["/dashboard"], "api_ids": []}),
+            new=AsyncMock(return_value={"menu_paths": ["/", "/proxies"], "api_ids": []}),
         ):
             menu = await auth_service.get_current_user_menu(user)
 
-        self.assertEqual([item["path"] for item in menu], ["/dashboard"])
+        # 1.2 起普通用户首页为一级仪表盘 /；系统管理页不出现
+        top_paths = [item["path"] for item in menu]
+        self.assertIn("/", top_paths)
+        self.assertNotIn("/system", top_paths)
+        self.assertNotIn("/dashboard", top_paths)
 
     async def test_get_current_user_menu_for_superuser_keeps_admin_pages(self) -> None:
         user = DummyUser(is_superuser=True)
 
         menu = await auth_service.get_current_user_menu(user)
 
-        self.assertIn("/dashboard", [item["path"] for item in menu])
-        self.assertIn("/system", [item["path"] for item in menu])
+        top_paths = [item["path"] for item in menu]
+        self.assertIn("/", top_paths)
+        self.assertIn("/system", top_paths)
+        # 系统概览（原工作台）保留在系统管理下
+        system_group = next(item for item in menu if item["path"] == "/system")
+        self.assertIn("/dashboard", [child["path"] for child in system_group["children"]])
 
     async def test_get_current_user_api_permissions_for_role_user_uses_role_bindings(self) -> None:
         user = DummyUser(is_superuser=False)

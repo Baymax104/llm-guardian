@@ -40,9 +40,9 @@ async def chat_completions(
     authorization = request.headers.get("authorization")
     try:
         if body.get("stream"):
-            rules, client, response = await gateway_service.open_stream(authorization, body)
+            rules, client, response, call_ctx = await gateway_service.open_stream(authorization, body)
             return StreamingResponse(
-                gateway_service.stream_relay(rules, client, response),
+                gateway_service.stream_relay(rules, client, response, call_ctx),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )

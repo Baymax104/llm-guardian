@@ -16,6 +16,7 @@ from app.core.db_runtime import init_database_runtime
 from app.repositories.api_key_repository import ApiKeyRepository
 from app.repositories.api_repository import ApiRepository
 from app.repositories.audit_log_repository import AuditLogRepository
+from app.repositories.call_log_repository import CallLogRepository
 from app.repositories.proxy_repository import ProxyRepository
 from app.repositories.rate_limit_repository import RateLimitRepository
 from app.repositories.role_repository import RoleRepository
@@ -29,6 +30,7 @@ from app.services.api_admin_service import ApiAdminService
 from app.services.api_key_service import ApiKeyService
 from app.services.audit_log_service import AuditLogService
 from app.services.auth_service import AuthService
+from app.services.dashboard_service import DashboardService
 from app.services.overview_service import OverviewService
 from app.services.password_service import PasswordPolicyService
 from app.services.proxy_admin_service import ProxyAdminService
@@ -56,6 +58,7 @@ class Container(containers.DeclarativeContainer):
             "app.api.v1.api_keys.api_keys",
             "app.api.v1.apis.apis",
             "app.api.v1.auditlog.auditlog",
+            "app.api.v1.dashboard.dashboard",
             "app.api.v1.proxies.proxies",
             "app.api.v1.roles.roles",
             "app.api.v1.safety_models.safety_models",
@@ -87,6 +90,7 @@ class Container(containers.DeclarativeContainer):
     system_setting_repository = providers.Singleton(SystemSettingRepository)
     audit_log_repository = providers.Singleton(AuditLogRepository)
     rate_limit_repository = providers.Singleton(RateLimitRepository)
+    call_log_repository = providers.Singleton(CallLogRepository)
     proxy_repository = providers.Singleton(ProxyRepository)
     api_key_repository = providers.Singleton(ApiKeyRepository)
     safety_rule_repository = providers.Singleton(SafetyRuleRepository)
@@ -190,4 +194,11 @@ class Container(containers.DeclarativeContainer):
         proxy_repository=proxy_repository,
         safety_model_repository=safety_model_repository,
         safety_review_service=safety_review_service,
+        call_log_repository=call_log_repository,
+    )
+
+    # Business dashboard
+    dashboard_service = providers.Singleton(
+        DashboardService,
+        call_log_repository=call_log_repository,
     )

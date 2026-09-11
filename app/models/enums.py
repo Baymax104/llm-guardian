@@ -78,6 +78,14 @@ class AiIntensity(StrEnum):
     STRICT = "strict"
 
 
+class CallOutcome(StrEnum):
+    """代理调用结果：成功 / 被安全规则拦截 / 上游错误"""
+
+    SUCCESS = "success"
+    BLOCKED = "blocked"
+    UPSTREAM_ERROR = "upstream_error"
+
+
 
 
 

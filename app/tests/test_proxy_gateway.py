@@ -68,7 +68,7 @@ class AuthenticateTestCase(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ctx.exception.status_code, 401)
 
     async def test_valid_key_resolves_user(self) -> None:
-        record = SimpleNamespace(user=coro_of(user))
+        record = SimpleNamespace(id=7, user=coro_of(user))
         with patch.object(gateway_service.api_key_repository, "get_by_key", new=AsyncMock(return_value=record)):
             resolved = await gateway_service.authenticate("Bearer lg-valid")
         self.assertEqual(resolved.id, 1)
@@ -157,7 +157,7 @@ class CheckRulesTestCase(unittest.IsolatedAsyncioTestCase):
 class HandleRequestTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_input_violation_blocks_upstream(self) -> None:
         forward_mock = AsyncMock()
-        record = SimpleNamespace(user=coro_of(user))
+        record = SimpleNamespace(id=7, user=coro_of(user))
         with patch.object(gateway_service.api_key_repository, "get_by_key", new=AsyncMock(return_value=record)), \
              patch.object(gateway_service.proxy_repository, "get_by_slug_for_user", new=AsyncMock(return_value=make_proxy())), \
              patch.object(gateway_service.proxy_repository, "list_enabled_rules_for_proxy",
@@ -186,7 +186,7 @@ class HandleRequestTestCase(unittest.IsolatedAsyncioTestCase):
             captured.update(body)
             return FakeResponse()
 
-        record = SimpleNamespace(user=coro_of(user))
+        record = SimpleNamespace(id=7, user=coro_of(user))
         with patch.object(gateway_service.api_key_repository, "get_by_key", new=AsyncMock(return_value=record)), \
              patch.object(gateway_service.proxy_repository, "get_by_slug_for_user", new=AsyncMock(return_value=make_proxy())), \
              patch.object(gateway_service.proxy_repository, "list_enabled_rules_for_proxy", new=AsyncMock(return_value=[])), \
@@ -210,7 +210,7 @@ class HandleRequestTestCase(unittest.IsolatedAsyncioTestCase):
             def json(self):
                 return {"error": {"message": "Incorrect API key provided", "type": "invalid_request_error"}}
 
-        record = SimpleNamespace(user=coro_of(user))
+        record = SimpleNamespace(id=7, user=coro_of(user))
         with patch.object(gateway_service.api_key_repository, "get_by_key", new=AsyncMock(return_value=record)), \
              patch.object(gateway_service.proxy_repository, "get_by_slug_for_user", new=AsyncMock(return_value=make_proxy())), \
              patch.object(gateway_service.proxy_repository, "list_enabled_rules_for_proxy", new=AsyncMock(return_value=[])), \
@@ -230,7 +230,7 @@ class HandleRequestTestCase(unittest.IsolatedAsyncioTestCase):
             def json(self):
                 return {"choices": [{"message": {"content": "包含机密字样"}}]}
 
-        record = SimpleNamespace(user=coro_of(user))
+        record = SimpleNamespace(id=7, user=coro_of(user))
         output_rule = make_rule(target=RuleTarget.OUTPUT.value)
         with patch.object(gateway_service.api_key_repository, "get_by_key", new=AsyncMock(return_value=record)), \
              patch.object(gateway_service.proxy_repository, "get_by_slug_for_user", new=AsyncMock(return_value=make_proxy())), \

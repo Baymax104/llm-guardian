@@ -12,7 +12,6 @@ from app.schemas.runtime_config import (
     StorageRuntimeSettings,
 )
 from app.schemas.system_settings import (
-    ApplicationSettingsDetail,
     ApplicationSettingsUpdate,
     LoggingSettingsDetail,
     LoggingSettingsUpdate,
@@ -86,13 +85,9 @@ class SystemSettingService:
         normalized_payload = StorageSettingsUpdate(**merged_payload).model_dump()
         return StorageSettingsDetail(**normalized_payload)
 
-    def build_application_detail(self, payload: dict | None = None) -> ApplicationSettingsDetail:
+    def build_application_detail(self, payload: dict | None = None) -> ApplicationSettingsUpdate:
         merged_payload = {**self.build_default_application_payload(), **(payload or {})}
-        normalized_payload = ApplicationSettingsUpdate(**merged_payload).model_dump()
-        return ApplicationSettingsDetail(
-            **normalized_payload,
-            environment=settings.APP_ENV,
-        )
+        return ApplicationSettingsUpdate(**merged_payload)
 
     def build_logging_detail(self, payload: dict | None = None) -> LoggingSettingsDetail:
         merged_payload = {**self.build_default_logging_payload(), **(payload or {})}

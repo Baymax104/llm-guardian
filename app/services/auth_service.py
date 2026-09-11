@@ -108,7 +108,7 @@ class AuthService:
             return get_system_menu_tree(is_superuser=True)
 
         permission_bundle = await self.role_repository.list_permissions_for_user(current_user.id)
-        allowed_menu_paths = set(permission_bundle["menu_paths"] or ["/dashboard"])
+        allowed_menu_paths = set(permission_bundle["menu_paths"] or ["/"])
         return get_system_menu_tree(
             is_superuser=False,
             allowed_menu_paths=allowed_menu_paths,

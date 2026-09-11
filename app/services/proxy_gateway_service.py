@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from typing import AsyncIterator
 
 import httpx
 
 from app.core.exceptions import AuthenticationError
 from app.models import Proxy, SafetyRule, User
-from app.models.enums import RuleTarget, SafetyRuleType
+from app.models.enums import CallOutcome, RuleTarget, SafetyRuleType
 from app.repositories.api_key_repository import ApiKeyRepository
+from app.repositories.call_log_repository import CallLogRepository
 from app.repositories.proxy_repository import ProxyRepository
 from app.repositories.safety_model_repository import SafetyModelRepository
 from app.services.rule_engine import evaluate_basic_rule
@@ -93,14 +96,21 @@ class ProxyGatewayService:
         proxy_repository: ProxyRepository,
         safety_model_repository: SafetyModelRepository,
         safety_review_service: SafetyReviewService,
+        call_log_repository: CallLogRepository,
     ) -> None:
         self.api_key_repository = api_key_repository
         self.proxy_repository = proxy_repository
         self.safety_model_repository = safety_model_repository
         self.safety_review_service = safety_review_service
+        self.call_log_repository = call_log_repository
 
     async def authenticate(self, authorization: str | None) -> User:
         """以代理层 API Key 确定用户身份。"""
+        user, _ = await self._authenticate_full(authorization)
+        return user
+
+    async def _authenticate_full(self, authorization: str | None) -> tuple[User, int | None]:
+        """鉴权并返回 (用户, API Key ID)——埋点需要密钥归属。"""
         if not authorization or not authorization.startswith("Bearer "):
             raise ProxyGatewayError(401, build_openai_error("缺少或格式错误的 API Key", "invalid_api_key", "invalid_api_key"))
         key = authorization[len("Bearer ") :].strip()
@@ -110,7 +120,38 @@ class ProxyGatewayService:
         user = await record.user  # type: ignore[assignment]
         if not user.is_active:
             raise ProxyGatewayError(401, build_openai_error("用户已被禁用", "invalid_api_key", "invalid_api_key"))
-        return user
+        return user, record.id
+
+    def _log_call(
+        self,
+        call_ctx: dict,
+        *,
+        stream: bool,
+        outcome: str,
+        blocked_rule: SafetyRule | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        """fire-and-forget 落库一条调用明细（失败仅告警，不影响请求链路）。"""
+        duration_ms = int((time.monotonic() - call_ctx["start"]) * 1000)
+        data = {
+            "user_id": call_ctx["user_id"],
+            "proxy_id": call_ctx["proxy_id"],
+            "proxy_name": call_ctx["proxy_name"],
+            "api_key_id": call_ctx.get("api_key_id"),
+            "stream": stream,
+            "outcome": outcome,
+            "blocked_rule_id": blocked_rule.id if blocked_rule else None,
+            "blocked_rule_name": blocked_rule.name if blocked_rule else None,
+            "duration_ms": duration_ms,
+            "error_message": (error_message[:200] if error_message else None),
+        }
+        asyncio.create_task(self._safe_add_log(data))
+
+    async def _safe_add_log(self, data: dict) -> None:
+        try:
+            await self.call_log_repository.add_log(data)
+        except Exception as exc:  # noqa: BLE001 埋点失败不阻塞链路
+            logger.warning(f"Call log write failed: {type(exc).__name__}: {exc}")
 
     async def locate_proxy(self, user_id: int, slug: str | None) -> Proxy:
         """按调用标识在该用户范围内定位启用的代理。"""
@@ -154,8 +195,17 @@ class ProxyGatewayService:
         Returns:
             httpx.Response: 上游成功响应（调用方透传）；鉴权/定位/违规以 ProxyGatewayError 抛出
         """
-        user = await self.authenticate(authorization)
+        user, api_key_id = await self._authenticate_full(authorization)
         proxy = await self.locate_proxy(user.id, body.get("model"))
+
+        # 埋点上下文：已通过鉴权并定位到代理的请求才纳入统计口径
+        call_ctx = {
+            "user_id": user.id,
+            "proxy_id": proxy.id,
+            "proxy_name": proxy.name,
+            "api_key_id": api_key_id,
+            "start": time.monotonic(),
+        }
 
         rules = await self.proxy_repository.list_enabled_rules_for_proxy(proxy.id)
 
@@ -164,6 +214,7 @@ class ProxyGatewayService:
         if input_text:
             violated = await self.check_rules(rules, RuleTarget.INPUT, input_text)
             if violated:
+                self._log_call(call_ctx, stream=False, outcome=CallOutcome.BLOCKED.value, blocked_rule=violated)
                 raise ProxyGatewayError(
                     400,
                     build_openai_error(
@@ -179,6 +230,7 @@ class ProxyGatewayService:
             response = await self.forward_upstream(proxy, upstream_body)
         except httpx.HTTPError as exc:
             logger.warning(f"Upstream request failed: {type(exc).__name__}: {exc}")
+            self._log_call(call_ctx, stream=False, outcome=CallOutcome.UPSTREAM_ERROR.value, error_message="上游服务请求失败")
             raise ProxyGatewayError(502, build_openai_error("上游服务请求失败", "api_error", "upstream_error")) from exc
 
         if response.status_code >= 400:
@@ -186,6 +238,12 @@ class ProxyGatewayService:
                 error_body = response.json()
             except ValueError:
                 error_body = build_openai_error("上游服务错误", "api_error", "upstream_error")
+            self._log_call(
+                call_ctx,
+                stream=False,
+                outcome=CallOutcome.UPSTREAM_ERROR.value,
+                error_message=f"上游错误 HTTP {response.status_code}",
+            )
             raise ProxyGatewayError(response.status_code, error_body)
 
         # 输出审核
@@ -193,6 +251,7 @@ class ProxyGatewayService:
         if output_text:
             violated = await self.check_rules(rules, RuleTarget.OUTPUT, output_text)
             if violated:
+                self._log_call(call_ctx, stream=False, outcome=CallOutcome.BLOCKED.value, blocked_rule=violated)
                 raise ProxyGatewayError(
                     400,
                     build_openai_error(
@@ -201,18 +260,30 @@ class ProxyGatewayService:
                         "safety_violation",
                     ),
                 )
+        self._log_call(call_ctx, stream=False, outcome=CallOutcome.SUCCESS.value)
         return response
 
     async def open_stream(
         self, authorization: str | None, body: dict
-    ) -> tuple[list[SafetyRule], "httpx.AsyncClient", "httpx.Response"]:
+    ) -> tuple[list[SafetyRule], "httpx.AsyncClient", "httpx.Response", dict]:
         """流式请求前置：鉴权、定位、输入审核、打开上游流。
+
+        Returns:
+            (rules, client, response, call_ctx)：call_ctx 供 stream_relay 出口埋点
 
         Raises:
             ProxyGatewayError: 鉴权/定位/输入审核失败
         """
-        user = await self.authenticate(authorization)
+        user, api_key_id = await self._authenticate_full(authorization)
         proxy = await self.locate_proxy(user.id, body.get("model"))
+
+        call_ctx = {
+            "user_id": user.id,
+            "proxy_id": proxy.id,
+            "proxy_name": proxy.name,
+            "api_key_id": api_key_id,
+            "start": time.monotonic(),
+        }
 
         rules = await self.proxy_repository.list_enabled_rules_for_proxy(proxy.id)
 
@@ -220,6 +291,7 @@ class ProxyGatewayService:
         if input_text:
             violated = await self.check_rules(rules, RuleTarget.INPUT, input_text)
             if violated:
+                self._log_call(call_ctx, stream=True, outcome=CallOutcome.BLOCKED.value, blocked_rule=violated)
                 raise ProxyGatewayError(
                     400,
                     build_openai_error(
@@ -242,6 +314,7 @@ class ProxyGatewayService:
             )
             response = await client.send(request, stream=True)
         except httpx.HTTPError as exc:
+            self._log_call(call_ctx, stream=True, outcome=CallOutcome.UPSTREAM_ERROR.value, error_message="上游服务请求失败")
             raise ProxyGatewayError(502, build_openai_error("上游服务请求失败", "api_error", "upstream_error")) from exc
 
         if response.status_code >= 400:
@@ -252,9 +325,15 @@ class ProxyGatewayService:
                 error_body = json.loads(content)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 error_body = build_openai_error("上游服务错误", "api_error", "upstream_error")
+            self._log_call(
+                call_ctx,
+                stream=True,
+                outcome=CallOutcome.UPSTREAM_ERROR.value,
+                error_message=f"上游错误 HTTP {response.status_code}",
+            )
             raise ProxyGatewayError(response.status_code, error_body)
 
-        return rules, client, response
+        return rules, client, response, call_ctx
 
     async def forward_upstream(self, proxy: Proxy, body: dict) -> "httpx.Response":
         """非流式转发上游。"""
@@ -277,13 +356,20 @@ class ProxyGatewayService:
             return None
 
     async def stream_relay(
-        self, rules: list[SafetyRule], client: "httpx.AsyncClient", response: "httpx.Response"
+        self,
+        rules: list[SafetyRule],
+        client: "httpx.AsyncClient",
+        response: "httpx.Response",
+        call_ctx: dict | None = None,
     ) -> AsyncIterator[bytes]:
         """流式转发：逐 chunk 透传 + 基础输出规则累积审核 + 流末 AI 审核。
 
         - 基础规则命中 → 立即断开上游，输出违规 error event 与 [DONE]
         - 流结束后对完整文本执行 AI 规则（fail-open），违规则在 [DONE] 前输出违规标记 event
         """
+        outcome = CallOutcome.SUCCESS.value  # 默认成功：客户端断连（GeneratorExit）也算 success
+        blocked_rule_log: SafetyRule | None = None
+        error_message: str | None = None
         try:
             accumulated = ""
             violated_rule: SafetyRule | None = None
@@ -310,6 +396,8 @@ class ProxyGatewayService:
                     break
 
             if violated_rule is not None:
+                outcome = CallOutcome.BLOCKED.value
+                blocked_rule_log = violated_rule
                 error_event = build_openai_error(
                     VIOLATION_MESSAGE_TEMPLATE.format(rule_name=violated_rule.name),
                     "safety_violation",
@@ -323,6 +411,8 @@ class ProxyGatewayService:
                 if accumulated and any(r.rule_type == SafetyRuleType.AI.value and r.target == RuleTarget.OUTPUT.value for r in rules):
                     violated = await self.check_rules(rules, RuleTarget.OUTPUT, accumulated)
                     if violated:
+                        outcome = CallOutcome.BLOCKED.value
+                        blocked_rule_log = violated
                         error_event = build_openai_error(
                             VIOLATION_MESSAGE_TEMPLATE.format(rule_name=violated.name),
                             "safety_violation",
@@ -331,6 +421,18 @@ class ProxyGatewayService:
                         yield f"data: {json.dumps(error_event, ensure_ascii=False)}\n\n".encode("utf-8")
                         if not saw_done:
                             yield b"data: [DONE]\n\n"
+        except httpx.HTTPError as exc:
+            outcome = CallOutcome.UPSTREAM_ERROR.value
+            error_message = f"上游流读取失败: {type(exc).__name__}"
+            raise
         finally:
             await response.aclose()
             await client.aclose()
+            if call_ctx is not None:
+                self._log_call(
+                    call_ctx,
+                    stream=True,
+                    outcome=outcome,
+                    blocked_rule=blocked_rule_log,
+                    error_message=error_message,
+                )
